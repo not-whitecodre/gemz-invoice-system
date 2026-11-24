@@ -7,13 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireStaff } from "@/lib/dal";
 import { formatMoney } from "@/lib/format";
+import { connection } from "next/server";
 
 export const metadata = { title: "Design system" };
 
 const BRAND = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
 const STATUS = ["success", "info", "warning", "overdue", "danger", "neutral"] as const;
 
+export const instant = false;
+
 export default async function DesignSystemPage() {
+  await connection();
   await requireStaff();
 
   return (

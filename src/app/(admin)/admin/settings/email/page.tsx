@@ -3,10 +3,14 @@ import { requireAdmin } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { smtpEncryptionConfigured } from "@/lib/smtp-secrets";
 import { MailSenderForm } from "./mail-sender-form";
+import { connection } from "next/server";
 
 export const metadata = { title: "Email sender" };
 
+export const instant = false;
+
 export default async function EmailSenderPage() {
+  await connection();
   await requireAdmin();
   const row = await prisma.mailSettings.findUnique({ where: { id: "gemz" } });
 

@@ -3,8 +3,12 @@ import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { requireStaff } from "@/lib/dal";
 import { formatMoney } from "@/lib/format";
+import { connection } from "next/server";
+
+export const instant = false;
 
 export default async function OverviewPage() {
+  await connection();
   const session = await requireStaff();
   const first = (session.user.name ?? "").split(" ")[0] || "there";
 

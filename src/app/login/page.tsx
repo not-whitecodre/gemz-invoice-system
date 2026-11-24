@@ -2,10 +2,14 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Logo } from "@/components/brand-mark";
 import { LoginForm } from "./login-form";
+import { connection } from "next/server";
 
 export const metadata = { title: "Sign in" };
 
+export const instant = false;
+
 export default async function LoginPage() {
+  await connection();
   const session = await auth();
   if (session?.user?.id) redirect("/admin");
 
