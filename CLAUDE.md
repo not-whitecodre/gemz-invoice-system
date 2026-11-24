@@ -49,6 +49,17 @@ and headings, Inter for the UI, `.num` for tabular figures. Mobile first (320px)
 Components use semantic tokens, never raw hex. Live reference at `/admin/design-system`.
 Brand assets are in `public/brand/` (mark only; the wordmark is live text in `components/brand-mark.tsx`).
 
+## Responsive rules (checked at 320, 768 and 1280px, light and dark)
+- Nothing is wider than the viewport. The page never scrolls sideways; only a deliberate inner scroller (a tab row) may.
+- Lists use `DataList`: tappable cards below 768px, a table from 768px. Never a table that scrolls sideways on a phone.
+- Tap targets are at least 40px on touch (`pointer-coarse:` sizes are built into Button, Input, Tabs). Nothing is hover-only.
+- Sidebar is a drawer below 1024px. The top bar fits 320px: icons only, no labels, below 640px.
+- Long names and emails wrap or truncate; amounts use `.num` and the `formatMoney` helper, never a float.
+- Forms are full pages, not dialogs. Long forms end with `FormActionBar` (sticky, total on the right).
+- Shared pieces live in `src/components` (`panel`, `page-header`, `empty-state`, `status-badge`, `form-action-bar`, `data/*`,
+  `inputs/*`, `state-pages`). Check any new piece on `/admin/design-system` before using it. Ids in client components come from
+  `useId`, never a module counter (it causes hydration mismatches).
+
 ## Structure
 `src/app/(admin)/admin/*` signed-in app, `src/app/login`, `src/app/i/[token]` public invoice (not built yet),
 `src/components/ui` shadcn, `src/components/shell` frame, `src/lib/*` server logic, `prisma/schema.prisma` and `seed.ts`.

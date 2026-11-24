@@ -4,6 +4,7 @@ import { KeyValueList } from "@/components/data/key-value-list";
 import { Pagination } from "@/components/data/pagination";
 import { StatCard } from "@/components/data/stat-card";
 import { EmptyState } from "@/components/empty-state";
+import { FormActionBar } from "@/components/form-action-bar";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
 import { InvoiceStatusBadge, StatusBadge } from "@/components/status-badge";
@@ -85,7 +86,7 @@ export default async function DesignSystemPage() {
           <div className="mt-4 flex flex-wrap gap-3 text-xs text-muted-foreground">
             {[["2px", "badge, tag"], ["3px", "tab, small control"], ["4px", "button, input, panel, card"]].map(([r, what]) => (
               <div key={r} className="flex items-center gap-2">
-                <span className="size-8 border border-brand-600 bg-brand-50" style={{ borderRadius: r }} />
+                <span className="size-8 border border-primary bg-secondary" style={{ borderRadius: r }} />
                 {r} · {what}
               </div>
             ))}
@@ -132,7 +133,7 @@ export default async function DesignSystemPage() {
             href={() => "/admin/design-system"}
             columns={[
               { key: "n", header: "Invoice", cell: (r) => r.number },
-              { key: "c", header: "Client", cell: (r) => r.client },
+              { key: "c", header: "Client", wrap: true, cell: (r) => r.client },
               { key: "s", header: "Status", cell: (r) => <InvoiceStatusBadge status={r.status} /> },
               { key: "d", header: "Due", cell: (r) => r.due },
               { key: "a", header: "Amount", align: "right", cell: (r) => formatMoney(r.amount, r.currency) },
@@ -170,6 +171,22 @@ export default async function DesignSystemPage() {
 
         <Section id="lines" title="Invoice line items (stacked on phones, one row from 768px)">
           <LineItemsDemo />
+        </Section>
+
+        <Section id="actionbar" title="Form action bar (sticky under long forms)">
+          <FormActionBar
+            sticky={false}
+            summary={
+              <>
+                <p className="font-medium">Total: {formatMoney("1250000", "NGN")}</p>
+                <p className="text-xs text-muted-foreground">2 lines</p>
+              </>
+            }
+          >
+            <Button variant="outline">Save as draft</Button>
+            <Button>Save and send</Button>
+            <Button variant="ghost">Cancel</Button>
+          </FormActionBar>
         </Section>
 
         <Section id="states" title="Empty and loading">

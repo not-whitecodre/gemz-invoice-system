@@ -92,7 +92,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             href={(c) => `/admin/clients/${c.id}`}
             columns={[
               { key: "name", header: "Client", cell: (c) => c.name },
-              { key: "contact", header: "Primary contact", cell: (c) => (c.contacts[0] ? `${c.contacts[0].name} · ${c.contacts[0].email}` : c.email ?? "—") },
+              { key: "contact", header: "Primary contact", wrap: true, cell: (c) => (c.contacts[0] ? `${c.contacts[0].name} · ${c.contacts[0].email}` : c.email ?? "—") },
               { key: "currency", header: "Currency", cell: (c) => c.currency },
               { key: "invoices", header: "Invoices", align: "right", cell: (c) => c._count.invoices },
             ]}

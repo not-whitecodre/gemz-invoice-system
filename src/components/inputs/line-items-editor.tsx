@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import Decimal from "decimal.js";
 import { Plus, Trash2 } from "lucide-react";
 import { FormField } from "@/components/form-field";
@@ -36,9 +36,10 @@ export function totalsOf(lines: LineItem[]) {
   );
 }
 
-let counter = 0;
-export const newLine = (defaults?: Partial<LineItem>): LineItem => ({
-  id: `line-${++counter}`, description: "", quantity: "1", unitPrice: "", taxRate: "7.5", ...defaults,
+// Ids come from useId plus a per-editor counter, never a module-level counter: the server and the browser would
+// disagree on it and React would report a hydration mismatch.
+export const newLine = (id: string, defaults?: Partial<LineItem>): LineItem => ({
+  id, description: "", quantity: "1", unitPrice: "", taxRate: "7.5", ...defaults,
 });
 
 type Props = { currency: string; initial?: LineItem[]; onChange?: (lines: LineItem[]) => void };
@@ -48,7 +49,9 @@ type Props = { currency: string; initial?: LineItem[]; onChange?: (lines: LineIt
  * tax in a 2-column grid) and one grid row from 768px. Totals sit under the lines.
  */
 export function LineItemsEditor({ currency, initial, onChange }: Props) {
-  const [lines, setLines] = useState<LineItem[]>(initial?.length ? initial : [newLine()]);
+  const uid = useId();
+  const next = useRef(1);
+  const [lines, setLines] = useState<LineItem[]>(initial?.length ? initial : [newLine(`${uid}-0`)]);
 
   function update(next: LineItem[]) {
     setLines(next);
@@ -90,7 +93,7 @@ export function LineItemsEditor({ currency, initial, onChange }: Props) {
               <FormField label="Tax %" htmlFor={`${line.id}-t`} labelClassName="md:sr-only">
                 <Input id={`${line.id}-t`} inputMode="decimal" className="num text-right" value={line.taxRate} onChange={(e) => patch(line.id, { taxRate: e.target.value.replace(/[^\d.]/g, "").slice(0, 5) })} />
               </FormField>
-              <div className="flex items-center justify-between gap-2 md:contents">
+              <div className="col-span-2 flex items-center justify-between gap-2 border-t border-line pt-2 md:contents md:border-0 md:pt-0">
                 <p className="num text-sm md:text-right">
                   <span className="mr-2 text-xs text-muted-foreground md:hidden">Amount</span>
                   <span className="font-medium">{formatMoney(net.toFixed(2), currency)}</span>
@@ -113,7 +116,7 @@ export function LineItemsEditor({ currency, initial, onChange }: Props) {
       </ul>
 
       <div>
-        <Button type="button" variant="outline" size="sm" onClick={() => update([...lines, newLine()])}>
+        <Button type="button" variant="outline" size="sm" onClick={() => update([...lines, newLine(`${uid}-${next.current++}`)])}>
           <Plus aria-hidden /> Add line
         </Button>
       </div>

@@ -8,6 +8,8 @@ export type Column<T> = {
   cell: (row: T) => ReactNode;
   /** Amount and count columns are right-aligned. */
   align?: "right";
+  /** Text columns (names, emails) wrap instead of forcing the table wider. Short columns (status, date, amount) stay on one line. */
+  wrap?: boolean;
 };
 
 type Props<T> = {
@@ -54,13 +56,15 @@ export function DataList<T>({ rows, rowKey, columns, href, card }: Props<T>) {
             {rows.map((row) => (
               <tr key={rowKey(row)} className="border-b border-line last:border-b-0 hover:bg-surface">
                 {columns.map((c, i) => (
-                  <td key={c.key} className={cn("max-w-0 px-4 py-2.5", c.align === "right" && "num text-right")}>
+                  <td key={c.key} className={cn("px-4 py-2.5 align-top", c.align === "right" && "num text-right", i > 0 && !c.wrap && "whitespace-nowrap")}>
                     {i === 0 ? (
-                      <Link href={href(row)} className="block truncate font-medium text-brand-700 hover:underline dark:text-brand-300">
+                      <Link href={href(row)} className="block min-w-32 font-medium [overflow-wrap:anywhere] text-brand-700 hover:underline dark:text-brand-300">
                         {c.cell(row)}
                       </Link>
+                    ) : c.wrap ? (
+                      <span className="block min-w-32 [overflow-wrap:anywhere]">{c.cell(row)}</span>
                     ) : (
-                      <span className="block truncate">{c.cell(row)}</span>
+                      c.cell(row)
                     )}
                   </td>
                 ))}

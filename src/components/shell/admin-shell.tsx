@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Menu } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import { Logo } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -44,8 +44,14 @@ export function AdminShell({ name, roleLabel, isAdmin, canEdit, signOutAction, c
             <span className="text-[0.7rem] text-chrome-muted">{roleLabel}</span>
           </div>
           <form action={signOutAction}>
-            <Button type="submit" variant="ghost" size="sm" className="text-chrome-foreground hover:bg-chrome-line hover:text-white">
-              Sign out
+            <Button
+              type="submit"
+              variant="ghost"
+              aria-label="Sign out"
+              className="size-9 px-0 text-chrome-foreground hover:bg-chrome-line hover:text-white pointer-coarse:size-10 sm:w-auto sm:px-2.5"
+            >
+              <LogOut className="size-4 sm:hidden" aria-hidden />
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </form>
         </div>
@@ -58,7 +64,7 @@ export function AdminShell({ name, roleLabel, isAdmin, canEdit, signOutAction, c
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="left" className="w-72 p-0">
             <SheetTitle className="sr-only">Menu</SheetTitle>
-            <div className="border-b border-line p-4">
+            <div className="border-b border-line p-4 pr-12">
               <Logo />
             </div>
             <SidebarNav isAdmin={isAdmin} onNavigate={() => setOpen(false)} />
