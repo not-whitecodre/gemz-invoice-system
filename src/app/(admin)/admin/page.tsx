@@ -35,7 +35,7 @@ export default async function OverviewPage() {
         ))}
       </div>
       <div className="mt-4">
-        <EmptyState title="No invoices yet" description="Clients, products and invoices are the next things to be built." />
+        <EmptyState title="No invoices yet" description="Add a client, then products and agreements, then raise the first invoice." />
       </div>
     </>
   );

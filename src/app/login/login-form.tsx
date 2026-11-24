@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,11 +8,13 @@ import { loginAction, type LoginState } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
+  // Controlled, because React clears uncontrolled fields after a form action and a retry would mean retyping the email.
+  const [email, setEmail] = useState("");
 
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormField label="Email" htmlFor="email">
-        <Input id="email" name="email" type="email" autoComplete="username" required />
+        <Input id="email" name="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </FormField>
       <FormField label="Password" htmlFor="password">
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
