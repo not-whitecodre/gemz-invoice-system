@@ -28,6 +28,11 @@ Run `next build` only after the user has stopped their dev server.
 database every request), `src/lib/roles.ts`. Roles: Admin (everything), Finance (create and change billing), Viewer (read).
 Check the role in every server action, not only in the UI.
 
+## Dynamic pages
+`cacheComponents` is on (copied from the support system). Every page or layout under `/admin` (and `/login`) that reads the
+session or the database must start with `await connection()` from `next/server` and export `const instant = false`,
+otherwise Next reports a "Blocking Route" error.
+
 ## Email
 The mailbox is set in the app (Settings > Email sender), not in `.env`. Pattern ported from ticketswipe: password
 encrypted with AES-256-GCM (`SMTP_SETTINGS_ENCRYPTION_KEY`), a check-then-save flow with a 10-minute signed ticket, test
