@@ -1,0 +1,54 @@
+# Gemz Invoicing
+
+In-house invoicing and billing for Gemz Software: bills client companies for the software Gemz delivers. Staff-only
+login for now. Requirements (plain language, F-1..F-60, Q-1..Q-16): `docs/Gemz-Invoicing-Requirements.pdf`.
+
+## Stack
+Next.js 16 App Router + TypeScript, `src/` with `@/*`, npm. Prisma 7 + `@prisma/adapter-pg` on Postgres (Supabase for
+dev; production on Cloudflare via Hyperdrive; dev is tested on Vercel). next-auth v5 credentials (staff only), zod,
+shadcn/ui `base-nova` on Base UI, Tailwind v4, lucide-react, sonner, next-themes, nodemailer, `@react-pdf/renderer`
+(PDFs generated on demand, not stored), decimal.js. Copy conventions from `../gemz-support-system` where useful.
+
+## Commands
+`npm run dev`, `npm run db:migrate` (uses DIRECT_URL), `npm run db:seed`, `npm run db:studio`, `npx tsc --noEmit`, `npx eslint src`.
+Run `next build` only after the user has stopped their dev server.
+
+## Database rules
+- `DATABASE_URL` is the pooled Supabase URL (6543) for the app; `DIRECT_URL` (5432) is for migrations (`prisma.config.ts`).
+- Money is always `Decimal` in the database and a string or decimal.js in code. Never a float. Format with `src/lib/format.ts`.
+- Currency is per invoice (NGN and USD from the start). The exchange rate is stored at issue. Totals never mix currencies.
+- Tax is per line (VAT 7.5% default, configurable in Settings). Store seller and client TIN and an external reference.
+- Sent invoices are immutable: void with a reason, never delete. Numbers are gapless and assigned from `NumberSequence`
+  inside the transaction that sends the invoice. Payments are reversed, not edited.
+- Clients never sign in for now. Their people are `Contact` rows. Each invoice has a `publicToken` for `/i/[token]`.
+- Never delete demo/seed data. The seed is idempotent.
+
+## Auth and roles
+`src/auth.ts` (own cookie name), `src/lib/dal.ts` (`requireStaff`, `requireBillingEditor`, `requireAdmin`; re-checks the
+database every request), `src/lib/roles.ts`. Roles: Admin (everything), Finance (create and change billing), Viewer (read).
+Check the role in every server action, not only in the UI.
+
+## Email
+The mailbox is set in the app (Settings > Email sender), not in `.env`. Pattern ported from ticketswipe: password
+encrypted with AES-256-GCM (`SMTP_SETTINGS_ENCRYPTION_KEY`), a check-then-save flow with a 10-minute signed ticket, test
+email. `deliverEmail()` never throws; failures are recorded on `InvoiceEmail` and can be resent. Server actions return
+`{ ok, error }` rather than throwing, because thrown messages are hidden in production.
+Open risk: nodemailer and `dns/promises` on Cloudflare Workers need `nodejs_compat`; verify before relying on it there.
+
+## Design
+Fit the palette to the product; these are this app's choices, not global rules. Zoho Books-like: dark top bar, light
+sidebar, bordered panels with a header strip (`Panel`), dense tables. Sharp corners (2px to 4px, set in
+`globals.css`; only avatars are round). Teal brand ramp from the logo (`#0e637e`) in `src/styles/tokens.css`; status colours
+(success, info, warning, overdue, danger, neutral) are deliberately separate from the brand teal. Poppins for the wordmark
+and headings, Inter for the UI, `.num` for tabular figures. Mobile first (320px), no hover-only UI.
+Components use semantic tokens, never raw hex. Live reference at `/admin/design-system`.
+Brand assets are in `public/brand/` (mark only; the wordmark is live text in `components/brand-mark.tsx`).
+
+## Structure
+`src/app/(admin)/admin/*` signed-in app, `src/app/login`, `src/app/i/[token]` public invoice (not built yet),
+`src/components/ui` shadcn, `src/components/shell` frame, `src/lib/*` server logic, `prisma/schema.prisma` and `seed.ts`.
+
+## Status
+Built: schema and first migration, auth, shell, design system page, email sender settings.
+Next: clients and contacts, products, agreements, invoices (draft, send, void, PDF, public link), payments, reminders,
+overview figures, export, audit viewer, Settings for company details. Release plan is in the requirements PDF.
