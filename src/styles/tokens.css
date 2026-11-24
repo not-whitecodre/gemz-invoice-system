@@ -1,0 +1,94 @@
+/*
+ * Gemz Invoicing design tokens. The ramp is built from the logo's teal (#0e637e). Chrome (top bar) is a deep
+ * ink-teal; the logo's yellow-green appears only as a small accent. Status colours stay clear of the brand
+ * teal so a money state (paid / overdue / sent) reads at a glance. Components use semantic names, never raw hex.
+ */
+:root {
+  /* Brand ramp */
+  --brand-50: #eef7f9;
+  --brand-100: #d6ebf0;
+  --brand-200: #abd6e1;
+  --brand-300: #78bcce;
+  --brand-400: #3f9ab3;
+  --brand-500: #167f9b;
+  --brand-600: #0e637e;
+  --brand-700: #0b5069;
+  --brand-800: #0a4156;
+  --brand-900: #0b2e3a;
+  /* Accent from the logo gradient */
+  --lime-200: #f3f3b0;
+  --lime-400: #ebeb79;
+  --lime-600: #b9bf2c;
+
+  /* Surfaces and text (cool neutrals) */
+  --canvas: #f4f6f8;
+  --paper: #ffffff;
+  --surface-muted: #f8fafb;
+  --surface-sunken: #eceff2;
+  --ink: #14212b;
+  --ink-soft: #3d4c58;
+  --text-muted: #66788a;
+  --line: #dde3e8;
+  --line-strong: #c3ccd4;
+
+  /* Chrome */
+  --chrome: #0b2e3a;
+  --chrome-foreground: #e8f1f4;
+  --chrome-muted: #9db8c2;
+  --chrome-line: #1b4655;
+
+  /* Status */
+  --success: #15803d;
+  --success-soft: #e6f4ea;
+  --success-line: #b7dcc2;
+  --info: #1d6fd8;
+  --info-soft: #e6f0fc;
+  --info-line: #b8d3f5;
+  --warning: #a35a07;
+  --warning-soft: #fdf3dc;
+  --warning-line: #f1d79a;
+  --overdue: #d9480f;
+  --overdue-soft: #fdeee6;
+  --overdue-line: #f5c7b0;
+  --danger: #c62828;
+  --danger-soft: #fdeaea;
+  --danger-line: #f3bcbc;
+  --neutral: #5b6b78;
+  --neutral-soft: #eef1f4;
+  --neutral-line: #d3dae0;
+
+  /* Sharp, organisation-system corners */
+  --radius: 0.25rem;
+}
+
+.dark {
+  --canvas: #0c1a21;
+  --paper: #11232c;
+  --surface-muted: #152a34;
+  --surface-sunken: #0a161c;
+  --ink: #e6eef2;
+  --ink-soft: #b9c8d0;
+  --text-muted: #8aa0ac;
+  --line: #234451;
+  --line-strong: #2f5666;
+  --chrome: #071c25;
+  --chrome-line: #17414f;
+  --success: #4cc27a;
+  --success-soft: #11301f;
+  --success-line: #1f5a38;
+  --info: #6aa8f5;
+  --info-soft: #11263f;
+  --info-line: #1f4676;
+  --warning: #e0a04a;
+  --warning-soft: #33260c;
+  --warning-line: #6a4c14;
+  --overdue: #f07c4d;
+  --overdue-soft: #381b0f;
+  --overdue-line: #7a3a1f;
+  --danger: #f08080;
+  --danger-soft: #3a1616;
+  --danger-line: #7a2d2d;
+  --neutral: #a3b3bd;
+  --neutral-soft: #1b2e37;
+  --neutral-line: #2c4854;
+}
