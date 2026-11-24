@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Menu, Plus } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Logo } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { QuickCreate } from "./quick-create";
 import { SidebarNav } from "./sidebar-nav";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -12,12 +13,13 @@ type Props = {
   name: string;
   roleLabel: string;
   isAdmin: boolean;
+  canEdit: boolean;
   signOutAction: () => Promise<void>;
   children: ReactNode;
 };
 
 // Zoho-style frame: dark top bar across the top, light sidebar on the left (a drawer below 1024px), content right.
-export function AdminShell({ name, roleLabel, isAdmin, signOutAction, children }: Props) {
+export function AdminShell({ name, roleLabel, isAdmin, canEdit, signOutAction, children }: Props) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -35,10 +37,7 @@ export function AdminShell({ name, roleLabel, isAdmin, signOutAction, children }
         </Button>
         <Logo onDark tagline={false} className="lg:w-56" />
         <div className="ml-auto flex items-center gap-1.5">
-          <span className="grid size-8 place-items-center rounded-sm bg-lime-400 text-brand-900" title="Create">
-            <Plus className="size-5" aria-hidden />
-            <span className="sr-only">Create</span>
-          </span>
+          {canEdit && <QuickCreate />}
           <ThemeToggle />
           <div className="hidden min-w-0 flex-col items-end leading-tight sm:flex">
             <span className="max-w-40 truncate text-sm font-medium">{name}</span>

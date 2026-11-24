@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { KeyValueList } from "@/components/data/key-value-list";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
@@ -17,16 +18,6 @@ export const instant = false;
 
 export async function generateMetadata() {
   return { title: "Client" };
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  if (!children) return null;
-  return (
-    <div className="grid grid-cols-[8.5rem_1fr] gap-2 border-b border-line py-2 text-sm last:border-b-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words text-ink">{children}</dd>
-    </div>
-  );
 }
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
@@ -62,14 +53,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Panel title="Details">
-          <dl>
-            <Row label="TIN">{client.tin}</Row>
-            <Row label="Email">{client.email}</Row>
-            <Row label="Phone">{client.phone}</Row>
-            <Row label="Address">{place}</Row>
-            <Row label="Default currency">{client.currency}</Row>
-            <Row label="Notes">{client.notes && <span className="whitespace-pre-wrap">{client.notes}</span>}</Row>
-          </dl>
+          <KeyValueList
+            items={[
+              { label: "TIN", value: client.tin },
+              { label: "Email", value: client.email },
+              { label: "Phone", value: client.phone },
+              { label: "Address", value: place },
+              { label: "Default currency", value: client.currency },
+              { label: "Notes", value: client.notes && <span className="whitespace-pre-wrap">{client.notes}</span> },
+            ]}
+          />
         </Panel>
         <div className="flex min-w-0 flex-col gap-4">
           <ContactsPanel
