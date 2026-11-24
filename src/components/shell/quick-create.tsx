@@ -4,8 +4,11 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-// Only built things are listed; invoice, product and payment shortcuts are added as those screens are built.
-const ITEMS = [{ label: "New client", href: "/admin/clients/new" }];
+// Only built things are listed; invoice, agreement and payment shortcuts are added as those screens are built.
+const ITEMS = [
+  { label: "New client", href: "/admin/clients/new" },
+  { label: "New product", href: "/admin/products/new" },
+];
 
 export function QuickCreate() {
   return (

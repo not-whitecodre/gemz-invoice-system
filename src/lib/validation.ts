@@ -57,3 +57,25 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+// Money and rates arrive as strings from the form and stay strings until Prisma stores them as Decimal.
+const amount = z
+  .string()
+  .trim()
+  .regex(/^\d{1,16}(\.\d{1,2})?$/, "Enter an amount like 250000 or 1500.50.");
+
+const optionalRate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), "Enter a rate from 0 to 100, like 7.5.")
+  .transform((v) => (v === "" ? null : v));
+
+export const productSchema = z.object({
+  name: z.string().trim().min(1, "Enter the product's name.").max(120, "Keep the name under 120 characters."),
+  description: optionalText(500),
+  unitPrice: amount,
+  currency: z.enum(CURRENCIES, "Choose a currency."),
+  taxRate: optionalRate,
+});
+// What the form sends: every field is a string.
+export type ProductInput = Record<keyof z.input<typeof productSchema>, string>;

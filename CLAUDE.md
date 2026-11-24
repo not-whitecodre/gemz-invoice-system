@@ -65,6 +65,6 @@ Brand assets are in `public/brand/` (mark only; the wordmark is live text in `co
 `src/components/ui` shadcn, `src/components/shell` frame, `src/lib/*` server logic, `prisma/schema.prisma` and `seed.ts`.
 
 ## Status
-Built: schema and first migration, auth, shell, design system page, email sender settings.
-Next: clients and contacts, products, agreements, invoices (draft, send, void, PDF, public link), payments, reminders,
+Built: schema and first migration, auth, shell, complete design system, email sender settings, clients and contacts, products.
+Next: agreements, invoices (draft, send, void, PDF, public link), payments, reminders,
 overview figures, export, audit viewer, Settings for company details. Release plan is in the requirements PDF.
