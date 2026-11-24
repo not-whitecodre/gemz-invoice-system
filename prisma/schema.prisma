@@ -1,0 +1,317 @@
+// Gemz invoicing. Money is always Decimal (never float). Sent invoices are immutable: void, never delete.
+// Prisma 7: the connection URL lives in prisma.config.ts (migrations use DIRECT_URL) and the app connects
+// through the pg adapter with DATABASE_URL (pooled).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StaffRole {
+  ADMIN
+  FINANCE
+  VIEWER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CARD
+  CASH
+  CHEQUE
+  OTHER
+}
+
+enum BillingCycle {
+  ONE_OFF
+  MONTHLY
+  QUARTERLY
+  ANNUALLY
+}
+
+enum AgreementStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+// Staff who sign in. Clients never sign in for now; their people are Contact rows.
+model StaffUser {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String
+  passwordHash   String
+  role           StaffRole @default(VIEWER)
+  isActive       Boolean   @default(true)
+  // Bumped to sign a person out everywhere (password change, deactivation).
+  sessionVersion Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  invoicesCreated Invoice[]  @relation("InvoiceCreatedBy")
+  paymentsRecorded Payment[]
+  auditLogs       AuditLog[]
+  mailSettingsUpdates MailSettings[]
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  legalName   String?
+  // Tax identification number, kept for Nigerian e-invoicing readiness.
+  tin         String?
+  email       String?
+  phone       String?
+  addressLine String?
+  city        String?
+  state       String?
+  country     String   @default("Nigeria")
+  // Currency invoices default to for this client.
+  currency    String   @default("NGN")
+  notes       String?
+  isArchived  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contacts   Contact[]
+  agreements Agreement[]
+  invoices   Invoice[]
+
+  @@index([name])
+}
+
+// A person at the client who receives invoices. Not a login.
+model Contact {
+  id        String   @id @default(cuid())
+  clientId  String
+  name      String
+  email     String
+  phone     String?
+  role      String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}
+
+// What Gemz sells: a built system, a support plan, hosting, and so on.
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  // Unit price in `currency`. A line on an invoice copies this, so later edits never change old invoices.
+  unitPrice   Decimal  @db.Decimal(18, 2)
+  currency    String   @default("NGN")
+  // Tax rate in percent (7.5 = 7.5%). Null means the default from Settings.
+  taxRate     Decimal? @db.Decimal(5, 2)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  agreements Agreement[]
+  lines      InvoiceLine[]
+}
+
+// What a client has agreed to pay for. Recurring billing is planned from the start: R1 stores the cycle and the
+// next date; R1.5 adds the job that creates the invoices.
+model Agreement {
+  id          String          @id @default(cuid())
+  clientId    String
+  productId   String
+  title       String
+  amount      Decimal         @db.Decimal(18, 2)
+  currency    String          @default("NGN")
+  cycle       BillingCycle    @default(ONE_OFF)
+  startDate   DateTime        @db.Date
+  endDate     DateTime?       @db.Date
+  nextBillingDate DateTime?   @db.Date
+  status      AgreementStatus @default(ACTIVE)
+  notes       String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  client   Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  invoices Invoice[]
+
+  @@index([clientId])
+  @@index([status, nextBillingDate])
+}
+
+model Invoice {
+  id           String        @id @default(cuid())
+  // Null while a draft. Assigned from NumberSequence when the invoice is sent, so numbers have no gaps.
+  number       String?       @unique
+  status       InvoiceStatus @default(DRAFT)
+  clientId     String
+  agreementId  String?
+  currency     String        @default("NGN")
+  // NGN per 1 unit of `currency`, fixed when the invoice is issued. Null for NGN invoices.
+  exchangeRate Decimal?      @db.Decimal(18, 6)
+  issueDate    DateTime      @db.Date
+  dueDate      DateTime      @db.Date
+  // Snapshot of the parties at issue time, so later edits to the client don't change a sent invoice.
+  billToName   String
+  billToAddress String?
+  billToTin    String?
+  sellerTin    String?
+  // Number from an external system (for example the e-invoicing portal), if any.
+  externalReference String?
+  notes        String?
+  terms        String?
+  subtotal     Decimal       @default(0) @db.Decimal(18, 2)
+  taxTotal     Decimal       @default(0) @db.Decimal(18, 2)
+  total        Decimal       @default(0) @db.Decimal(18, 2)
+  amountPaid   Decimal       @default(0) @db.Decimal(18, 2)
+  // Random token for the public invoice link (/i/[token]). Not guessable; can be rotated.
+  publicToken  String        @unique @default(cuid())
+  sentAt       DateTime?
+  voidedAt     DateTime?
+  voidReason   String?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  client    Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  agreement Agreement?  @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  createdBy StaffUser?  @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  lines     InvoiceLine[]
+  payments  Payment[]
+  emails    InvoiceEmail[]
+
+  @@index([clientId])
+  @@index([status, dueDate])
+}
+
+model InvoiceLine {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  productId   String?
+  position    Int
+  description String
+  quantity    Decimal  @db.Decimal(12, 3)
+  unitPrice   Decimal  @db.Decimal(18, 2)
+  // Percent for this line (7.5 = 7.5%). Per line because some items are exempt.
+  taxRate     Decimal  @default(0) @db.Decimal(5, 2)
+  lineTotal   Decimal  @db.Decimal(18, 2)
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+}
+
+// A payment is recorded by staff (bank transfer, card and so on). Payments are not edited; a wrong one is reversed.
+model Payment {
+  id           String        @id @default(cuid())
+  invoiceId    String
+  amount       Decimal       @db.Decimal(18, 2)
+  method       PaymentMethod @default(BANK_TRANSFER)
+  paidAt       DateTime      @db.Date
+  reference    String?
+  note         String?
+  reversedAt   DateTime?
+  reversalNote String?
+  recordedById String?
+  createdAt    DateTime      @default(now())
+
+  invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedBy StaffUser? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+}
+
+// One row per invoice-number series (for example "INV-2026"). Incremented inside the same transaction that
+// sends the invoice, so a failed send never burns a number.
+model NumberSequence {
+  key       String   @id
+  nextValue Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+// Every email sent for an invoice, and whether it was delivered.
+model InvoiceEmail {
+  id        String   @id @default(cuid())
+  invoiceId String
+  toEmail   String
+  subject   String
+  kind      String
+  delivered Boolean
+  error     String?
+  sentAt    DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  // Before/after or any detail worth keeping, as text or JSON.
+  detail     String?
+  createdAt  DateTime @default(now())
+
+  actor StaffUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// Single-row settings (id is always "gemz"): company details printed on invoices and defaults.
+model Setting {
+  id             String   @id @default("gemz")
+  legalName      String   @default("Gemz Software")
+  tradingName    String   @default("Gemz Software")
+  addressLine    String   @default("")
+  city           String   @default("Lagos")
+  country        String   @default("Nigeria")
+  tin            String   @default("")
+  rcNumber       String   @default("")
+  email          String   @default("damilare@gemzsoftware.com")
+  phone          String   @default("")
+  website        String   @default("")
+  // Printed under the totals, one block per currency.
+  bankDetailsNgn String   @default("")
+  bankDetailsUsd String   @default("")
+  footerNote     String   @default("Thank you for your business.")
+  invoicePrefix  String   @default("INV")
+  defaultTaxRate Decimal  @default(7.5) @db.Decimal(5, 2)
+  defaultDueDays Int      @default(14)
+  updatedAt      DateTime @updatedAt
+}
+
+// The mailbox invoices are sent through (same pattern as ticketswipe). One row; the password is stored
+// encrypted (AES-256-GCM, SMTP_SETTINGS_ENCRYPTION_KEY) and never sent to a browser.
+model MailSettings {
+  id                String   @id @default("gemz")
+  host              String
+  port              Int
+  username          String
+  encryptedPassword String
+  fromName          String
+  fromEmail         String
+  replyTo           String?
+  verifiedAt        DateTime
+  updatedAt         DateTime @updatedAt
+  updatedById       String?
+
+  updatedBy StaffUser? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
