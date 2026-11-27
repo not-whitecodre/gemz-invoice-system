@@ -27,6 +27,8 @@ Run `next build` only after the user has stopped their dev server.
 `src/auth.ts` (own cookie name), `src/lib/dal.ts` (`requireStaff`, `requireBillingEditor`, `requireAdmin`; re-checks the
 database every request), `src/lib/roles.ts`. Roles: Admin (everything), Finance (create and change billing), Viewer (read).
 Check the role in every server action, not only in the UI.
+`APP_URL` must be the real address, and `https://...` in every deployed environment: the session cookie's `__Secure-` name and
+Secure flag are chosen from it (browsers drop a `__Secure-` cookie on plain http, which looks like "logged out on the next click").
 
 ## Dynamic pages
 `cacheComponents` is on (copied from the support system). Every page or layout under `/admin` (and `/login`) that reads the

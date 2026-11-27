@@ -11,11 +11,17 @@ const credentialsSchema = z.object({
 });
 
 // Its own cookie name, so sessions from sibling Gemz apps on localhost are never mistaken for these.
-const sessionCookieName =
-  process.env.NODE_ENV === "production" ? "__Secure-gemz-invoicing.session-token" : "gemz-invoicing.session-token";
+//
+// The "__Secure-" prefix is only valid on an HTTPS site: a browser silently drops a prefixed cookie that is not marked
+// Secure, so on http://localhost (for example `next start` on your own machine) sign-in "worked" for one page and then
+// the next click went back to /login. The name and the Secure flag are therefore decided together, from APP_URL, never
+// from NODE_ENV. Set APP_URL to the real https address in every deployed environment.
+const useSecureCookies = (process.env.APP_URL ?? "").startsWith("https://");
+const sessionCookieName = useSecureCookies ? "__Secure-gemz-invoicing.session-token" : "gemz-invoicing.session-token";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
+  useSecureCookies,
   cookies: { sessionToken: { name: sessionCookieName } },
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
