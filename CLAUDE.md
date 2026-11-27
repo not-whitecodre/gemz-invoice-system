@@ -40,7 +40,8 @@ The mailbox is set in the app (Settings > Email sender), not in `.env`. Pattern 
 encrypted with AES-256-GCM (`SMTP_SETTINGS_ENCRYPTION_KEY`), a check-then-save flow with a 10-minute signed ticket, test
 email. `deliverEmail()` never throws; failures are recorded on `InvoiceEmail` and can be resent. Server actions return
 `{ ok, error }` rather than throwing, because thrown messages are hidden in production.
-Open risk: nodemailer and `dns/promises` on Cloudflare Workers need `nodejs_compat`; verify before relying on it there.
+Open risk: nodemailer, `dns/promises`, and the PDF logo read (`fs` in `invoice-pdf.tsx`) on Cloudflare Workers need `nodejs_compat`; verify before relying on it there.
+PDF gotcha: a page-level `lineHeight` in react-pdf silently drops the fixed footer; leave it off the page style.
 
 ## Design
 Fit the palette to the product; these are this app's choices, not global rules. Zoho Books-like: dark top bar, light
@@ -68,6 +69,7 @@ Brand assets are in `public/brand/` (mark only; the wordmark is live text in `co
 
 ## Status
 Built: schema and first migration, auth, shell, complete design system, email sender settings, clients and contacts, products,
-company details (Settings), invoices (draft, edit, send with gapless number, void, delete draft).
-Next: invoice PDF, email and public link (`/i/[token]`), payments, agreements and recurring billing, reminders,
+company details (Settings), invoices (draft, edit, send with gapless number, void, delete draft), invoice PDF
+(`lib/invoice-pdf.tsx`, Helvetica, amounts as "NGN 1,000.00"), email with PDF attached, public link `/i/[token]`.
+Next: payments, agreements and recurring billing, reminders,
 overview figures, export, audit viewer. Release plan is in the requirements PDF.
