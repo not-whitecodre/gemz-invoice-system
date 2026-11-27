@@ -13,3 +13,8 @@ export function formatMoney(amount: { toString(): string } | string | number, cu
 export function formatDate(date: Date | string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(date));
 }
+
+/** Plain "NGN 1,500,000.00" for places a currency symbol can't be drawn (the PDF's built-in font has no naira sign). */
+export function formatMoneyCode(amount: { toString(): string } | string, currency: string): string {
+  return `${currency} ${formatMoney(amount, "").trim()}`;
+}

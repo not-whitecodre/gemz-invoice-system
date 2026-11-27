@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { KeyValueList } from "@/components/data/key-value-list";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
-import { InvoiceStatusBadge } from "@/components/status-badge";
+import { InvoiceStatusBadge, StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireStaff } from "@/lib/dal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -13,6 +13,9 @@ import { displayStatus } from "@/lib/invoices";
 import { prisma } from "@/lib/prisma";
 import { canEditBilling } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { publicInvoiceUrl } from "@/lib/app-url";
+import { CopyLinkButton } from "../copy-link-button";
+import { EmailInvoiceButton } from "../email-dialog";
 import { DeleteDraftButton, IssueButton, VoidButton } from "../invoice-actions";
 
 export const metadata = { title: "Invoice" };
@@ -24,7 +27,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { client: true, lines: { orderBy: { position: "asc" } }, createdBy: { select: { name: true } } },
+    include: { client: { include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } } }, emails: { orderBy: { sentAt: "desc" }, take: 20 }, lines: { orderBy: { position: "asc" } }, createdBy: { select: { name: true } } },
   });
   if (!invoice) notFound();
   const activity = await prisma.auditLog.findMany({
@@ -35,6 +38,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   });
 
   const canEdit = canEditBilling(session.user.role);
+  const sentOut = invoice.status === "SENT" || invoice.status === "PARTLY_PAID" || invoice.status === "PAID";
+  // The client's own contacts, then the client email if it isn't already one of them.
+  const recipients = [
+    ...invoice.client.contacts.map((c) => ({ email: c.email, name: c.name, primary: c.isPrimary })),
+    ...(invoice.client.email && !invoice.client.contacts.some((c) => c.email.toLowerCase() === invoice.client.email!.toLowerCase())
+      ? [{ email: invoice.client.email, name: null, primary: invoice.client.contacts.length === 0 }]
+      : []),
+  ];
   const isDraft = invoice.status === "DRAFT";
   const money = (v: { toString(): string }) => formatMoney(v.toString(), invoice.currency);
   const draftAddress = [invoice.client.addressLine, invoice.client.city, invoice.client.state, invoice.client.country].filter(Boolean).join(", ");
@@ -50,6 +61,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <InvoiceStatusBadge status={displayStatus(invoice)} />
+            <a href={`/api/invoices/${id}/pdf`} target="_blank" rel="noopener" className={cn(buttonVariants({ variant: "outline" }))}>
+              {isDraft ? "Preview PDF" : "Download PDF"}
+            </a>
+            {!isDraft && <CopyLinkButton url={publicInvoiceUrl(invoice.publicToken)} />}
+            {canEdit && sentOut && <EmailInvoiceButton invoiceId={id} recipients={recipients} />}
             {canEdit && isDraft && (
               <>
                 <Link href={`/admin/invoices/${id}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
@@ -167,6 +183,26 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               ]}
             />
           </Panel>
+          {!isDraft && (
+            <Panel title="Emails sent">
+              {invoice.emails.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Not emailed yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-2 text-sm">
+                  {invoice.emails.map((m) => (
+                    <li key={m.id} className="border-b border-line pb-2 last:border-b-0 last:pb-0">
+                      <p className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{m.toEmail}</span>
+                        <StatusBadge tone={m.delivered ? "success" : "danger"}>{m.delivered ? "Delivered" : "Failed"}</StatusBadge>
+                      </p>
+                      <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(m.sentAt)}</p>
+                      {m.error && <p className="mt-0.5 text-xs text-danger">{m.error}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
           <Panel title="Activity">
             {activity.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>

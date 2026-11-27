@@ -8,7 +8,7 @@ export type DeliveryResult = { ok: true } | { ok: false; error: string; shortRea
  * Sends one email through the saved mailbox. It never throws: a failure comes back as a sentence a person can act
  * on, so callers can record it (InvoiceEmail) and offer Resend instead of losing the invoice.
  */
-export async function deliverEmail(to: string, mail: { subject: string; html: string; text?: string }): Promise<DeliveryResult> {
+export async function deliverEmail(to: string, mail: { subject: string; html: string; text?: string; attachments?: { filename: string; content: Buffer; contentType: string }[] }): Promise<DeliveryResult> {
   try {
     const account = await getMailAccount();
     if (!account) {
@@ -31,6 +31,6 @@ export function testEmail(params: { name: string; senderHeader: string; replyTo:
   };
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
 }

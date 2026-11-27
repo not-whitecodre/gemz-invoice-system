@@ -6,7 +6,7 @@ import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { isPublicMailAddress } from "@/lib/smtp-config";
 
 export type SmtpAccount = { host: string; port: number; username: string; password: string };
-export type OutgoingMail = { from: { name: string; address: string }; to: string; subject: string; html: string; text?: string; replyTo?: string | null };
+export type OutgoingMail = { from: { name: string; address: string }; to: string; subject: string; html: string; text?: string; replyTo?: string | null; attachments?: { filename: string; content: Buffer; contentType: string }[] };
 
 /** A failure already worded for a person. `short` fits after a colon in a toast ("Invite not sent: mailbox sign-in failed."). */
 export class SmtpFailure extends Error {
@@ -81,6 +81,7 @@ export async function sendSmtp(account: SmtpAccount, mail: OutgoingMail): Promis
       subject: mail.subject,
       html: mail.html,
       text: mail.text,
+      ...(mail.attachments?.length ? { attachments: mail.attachments } : {}),
       ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     });
     if (!sent.accepted?.length || sent.rejected?.length) throw new SmtpFailure("The mail server didn't accept the recipient's address.", "address was refused");
