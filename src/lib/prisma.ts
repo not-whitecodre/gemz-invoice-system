@@ -9,7 +9,9 @@ function createPrismaClient() {
   if (!connectionString) {
     throw new Error("DATABASE_URL is required to connect to the invoicing database.");
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  // Starting a transaction over the pooled connection can take longer than Prisma's 2s default from a distant
+  // region, which would fail a send for no real reason.
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }), transactionOptions: { maxWait: 10_000, timeout: 20_000 } });
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();

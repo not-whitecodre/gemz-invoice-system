@@ -1,0 +1,191 @@
+import Decimal from "decimal.js";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { KeyValueList } from "@/components/data/key-value-list";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
+import { InvoiceStatusBadge } from "@/components/status-badge";
+import { buttonVariants } from "@/components/ui/button";
+import { requireStaff } from "@/lib/dal";
+import { formatDate, formatMoney } from "@/lib/format";
+import { displayStatus } from "@/lib/invoices";
+import { prisma } from "@/lib/prisma";
+import { canEditBilling } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { DeleteDraftButton, IssueButton, VoidButton } from "../invoice-actions";
+
+export const metadata = { title: "Invoice" };
+export const instant = false;
+
+export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+  const session = await requireStaff();
+  const { id } = await params;
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    include: { client: true, lines: { orderBy: { position: "asc" } }, createdBy: { select: { name: true } } },
+  });
+  if (!invoice) notFound();
+  const activity = await prisma.auditLog.findMany({
+    where: { entityType: "Invoice", entityId: id },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    include: { actor: { select: { name: true } } },
+  });
+
+  const canEdit = canEditBilling(session.user.role);
+  const isDraft = invoice.status === "DRAFT";
+  const money = (v: { toString(): string }) => formatMoney(v.toString(), invoice.currency);
+  const draftAddress = [invoice.client.addressLine, invoice.client.city, invoice.client.state, invoice.client.country].filter(Boolean).join(", ");
+  const billName = isDraft ? invoice.client.legalName || invoice.client.name : invoice.billToName;
+  const billAddress = isDraft ? draftAddress : invoice.billToAddress;
+  const billTin = isDraft ? invoice.client.tin : invoice.billToTin;
+
+  return (
+    <>
+      <PageHeader
+        title={invoice.number ? `Invoice ${invoice.number}` : "Draft invoice"}
+        description={`${invoice.client.name}`}
+        actions={
+          <>
+            <InvoiceStatusBadge status={displayStatus(invoice)} />
+            {canEdit && isDraft && (
+              <>
+                <Link href={`/admin/invoices/${id}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
+                  Edit
+                </Link>
+                <DeleteDraftButton invoiceId={id} />
+                <IssueButton invoiceId={id} clientName={invoice.client.name} total={money(invoice.total)} />
+              </>
+            )}
+            {canEdit && invoice.number && (invoice.status === "SENT" || invoice.status === "PARTLY_PAID") && <VoidButton invoiceId={id} number={invoice.number} />}
+          </>
+        }
+      />
+
+      {invoice.status === "VOID" && (
+        <p role="status" className="mb-4 rounded-lg border border-neutral-line bg-neutral-soft px-3 py-2 text-sm text-neutral">
+          Voided {invoice.voidedAt ? formatDate(invoice.voidedAt) : ""}. Reason: {invoice.voidReason}
+        </p>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="Items" bodyClassName="p-0">
+            <div className="hidden md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs tracking-wide text-muted-foreground uppercase">
+                    <th className="px-4 py-2.5 font-medium">Description</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Qty</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Unit price</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Tax</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoice.lines.map((l) => (
+                    <tr key={l.id} className="border-b border-line last:border-b-0">
+                      <td className="px-4 py-2.5 [overflow-wrap:anywhere]">{l.description}</td>
+                      <td className="num px-4 py-2.5 text-right whitespace-nowrap">{l.quantity.toString()}</td>
+                      <td className="num px-4 py-2.5 text-right whitespace-nowrap">{money(l.unitPrice)}</td>
+                      <td className="num px-4 py-2.5 text-right whitespace-nowrap">{l.taxRate.toString()}%</td>
+                      <td className="num px-4 py-2.5 text-right whitespace-nowrap">{money(l.lineTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="divide-y divide-line md:hidden">
+              {invoice.lines.map((l) => (
+                <li key={l.id} className="p-4 text-sm">
+                  <p className="[overflow-wrap:anywhere] font-medium text-ink">{l.description}</p>
+                  <p className="num mt-1 flex justify-between gap-2 text-muted-foreground">
+                    <span>
+                      {l.quantity.toString()} × {money(l.unitPrice)} · tax {l.taxRate.toString()}%
+                    </span>
+                    <span className="text-ink">{money(l.lineTotal)}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <dl className="num ml-auto w-full max-w-xs border-t border-line p-4 text-sm">
+              <div className="flex justify-between py-1">
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd>{money(invoice.subtotal)}</dd>
+              </div>
+              <div className="flex justify-between py-1">
+                <dt className="text-muted-foreground">Tax</dt>
+                <dd>{money(invoice.taxTotal)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-line py-2 font-heading text-base font-semibold">
+                <dt>Total</dt>
+                <dd>{money(invoice.total)}</dd>
+              </div>
+              {invoice.status !== "DRAFT" && invoice.status !== "VOID" && (
+                <>
+                  <div className="flex justify-between py-1">
+                    <dt className="text-muted-foreground">Paid</dt>
+                    <dd>{money(invoice.amountPaid)}</dd>
+                  </div>
+                  <div className="flex justify-between py-1 font-medium">
+                    <dt>Balance due</dt>
+                    <dd>{formatMoney(new Decimal(invoice.total.toString()).minus(invoice.amountPaid.toString()).toFixed(2), invoice.currency)}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+          </Panel>
+
+          {(invoice.notes || invoice.terms) && (
+            <Panel title="Notes and terms">
+              <KeyValueList
+                items={[
+                  { label: "Notes", value: invoice.notes && <span className="whitespace-pre-wrap">{invoice.notes}</span> },
+                  { label: "Terms", value: invoice.terms && <span className="whitespace-pre-wrap">{invoice.terms}</span> },
+                ]}
+              />
+            </Panel>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="Details">
+            <KeyValueList
+              items={[
+                { label: "Client", value: <Link href={`/admin/clients/${invoice.clientId}`} className="text-brand-700 hover:underline dark:text-brand-300">{invoice.client.name}</Link> },
+                { label: "Billed to", value: billName },
+                { label: "Address", value: billAddress },
+                { label: "Client TIN", value: billTin },
+                { label: "Issued", value: formatDate(invoice.issueDate) },
+                { label: "Due", value: formatDate(invoice.dueDate) },
+                { label: "Currency", value: invoice.currency },
+                { label: "Exchange rate", value: invoice.exchangeRate && <span className="num">₦{invoice.exchangeRate.toString()} per 1 {invoice.currency}</span> },
+                { label: "Reference", value: invoice.externalReference },
+                { label: "Created by", value: invoice.createdBy?.name },
+              ]}
+            />
+          </Panel>
+          <Panel title="Activity">
+            {activity.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {activity.map((a) => (
+                  <li key={a.id} className="border-b border-line pb-2 last:border-b-0 last:pb-0">
+                    <p className="font-medium text-ink">{a.action}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {a.actor?.name ?? "System"} · {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(a.createdAt)}
+                    </p>
+                    {a.detail && <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-muted-foreground">{a.detail}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </>
+  );
+}

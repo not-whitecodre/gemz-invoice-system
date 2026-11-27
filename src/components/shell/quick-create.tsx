@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 // Only built things are listed; invoice, agreement and payment shortcuts are added as those screens are built.
 const ITEMS = [
+  { label: "New invoice", href: "/admin/invoices/new" },
   { label: "New client", href: "/admin/clients/new" },
   { label: "New product", href: "/admin/products/new" },
 ];

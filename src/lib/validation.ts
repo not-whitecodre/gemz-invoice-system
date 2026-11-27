@@ -79,3 +79,90 @@ export const productSchema = z.object({
 });
 // What the form sends: every field is a string.
 export type ProductInput = Record<keyof z.input<typeof productSchema>, string>;
+
+// ---- Company settings (printed on every invoice) ----
+const requiredText = (label: string, max: number) => z.string().trim().min(1, `Enter ${label}.`).max(max, `Keep this under ${max} characters.`);
+const looseText = (max: number) => z.string().trim().max(max, `Keep this under ${max} characters.`);
+
+export const companySchema = z.object({
+  legalName: requiredText("the legal name", 160),
+  tradingName: requiredText("the trading name", 160),
+  addressLine: looseText(200),
+  city: looseText(80),
+  country: requiredText("a country", 80),
+  tin: looseText(30),
+  rcNumber: looseText(30),
+  email: z.string().trim().toLowerCase().min(1, "Enter an email address.").max(254).pipe(z.email("Enter a valid email address.")),
+  phone: looseText(40),
+  website: looseText(200),
+  bankDetailsNgn: looseText(1000),
+  bankDetailsUsd: looseText(1000),
+  footerNote: looseText(500),
+  invoicePrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,8}$/, "Use 1 to 8 letters or numbers, like INV."),
+  defaultTaxRate: optionalRate.refine((v) => v !== null, "Enter a rate from 0 to 100, like 7.5."),
+  defaultDueDays: z.string().trim().regex(/^\d{1,3}$/, "Enter a whole number of days, like 14."),
+});
+export type CompanyInput = Record<keyof z.input<typeof companySchema>, string>;
+
+// ---- Invoices ----
+const isoDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.").refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Choose a date.");
+
+const quantity = z
+  .string()
+  .trim()
+  .regex(/^\d{1,9}(\.\d{1,3})?$/, "Enter a quantity like 1 or 2.5.")
+  .refine((v) => Number(v) > 0, "Quantity must be more than zero.");
+
+const rate = z
+  .string()
+  .trim()
+  .regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a rate from 0 to 100.")
+  .refine((v) => Number(v) <= 100, "Enter a rate from 0 to 100.");
+
+export const invoiceLineSchema = z.object({
+  productId: z.string().trim().max(40).optional().transform((v) => v || null),
+  description: z.string().trim().min(1, "Describe what is being billed.").max(300, "Keep the description under 300 characters."),
+  quantity,
+  unitPrice: amount,
+  taxRate: rate,
+});
+
+export const invoiceSchema = z.object({
+  clientId: z.string().trim().min(1, "Choose a client."),
+  currency: z.enum(CURRENCIES, "Choose a currency."),
+  issueDate: isoDate,
+  dueDate: isoDate,
+  exchangeRate: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^\d{1,12}(\.\d{1,6})?$/.test(v) && Number(v) > 0), "Enter a rate like 1500 or 1480.25.")
+    .transform((v) => (v === "" ? null : v)),
+  externalReference: optionalText(80),
+  notes: optionalText(2000),
+  terms: optionalText(2000),
+  lines: z.array(invoiceLineSchema).min(1, "Add at least one line.").max(100, "An invoice can have up to 100 lines."),
+}).refine((v) => v.dueDate >= v.issueDate, { path: ["dueDate"], message: "The due date can't be before the issue date." });
+
+export type InvoiceInput = {
+  clientId: string;
+  currency: string;
+  issueDate: string;
+  dueDate: string;
+  exchangeRate: string;
+  externalReference: string;
+  notes: string;
+  terms: string;
+  lines: { productId?: string; description: string; quantity: string; unitPrice: string; taxRate: string }[];
+};
+
+/** Like fieldErrors, but a problem on a line is reported once under "lines" as "Line 2: ...". */
+export function invoiceFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const [first, index] = issue.path;
+    const key = String(first ?? "form");
+    const message = key === "lines" && typeof index === "number" ? `Line ${index + 1}: ${issue.message}` : issue.message;
+    if (!(key in out)) out[key] = message;
+  }
+  return out;
+}

@@ -5,9 +5,11 @@ import { KeyValueList } from "@/components/data/key-value-list";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
-import { StatusBadge } from "@/components/status-badge";
+import { InvoiceStatusBadge, StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireStaff } from "@/lib/dal";
+import { formatDate, formatMoney } from "@/lib/format";
+import { displayStatus } from "@/lib/invoices";
 import { prisma } from "@/lib/prisma";
 import { canEditBilling } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -29,6 +31,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } },
   });
   if (!client) notFound();
+  const invoices = await prisma.invoice.findMany({ where: { clientId: id }, orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }], take: 10 });
   const canEdit = canEditBilling(session.user.role);
   const place = [client.addressLine, client.city, client.state, client.country].filter(Boolean).join(", ");
 
@@ -70,8 +73,32 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             canEdit={canEdit}
             contacts={client.contacts.map((c) => ({ id: c.id, name: c.name, email: c.email, phone: c.phone, role: c.role, isPrimary: c.isPrimary }))}
           />
-          <Panel title="Invoices">
-            <EmptyState title="No invoices yet" description="Invoices for this client will be listed here." />
+          <Panel
+            title="Invoices"
+            action={
+              canEdit && !client.isArchived ? (
+                <Link href={`/admin/invoices/new?client=${client.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                  New invoice
+                </Link>
+              ) : undefined
+            }
+          >
+            {invoices.length === 0 ? (
+              <EmptyState title="No invoices yet" description="Invoices for this client will be listed here." />
+            ) : (
+              <ul className="divide-y divide-line">
+                {invoices.map((i) => (
+                  <li key={i.id}>
+                    <Link href={`/admin/invoices/${i.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+                      <span className="font-medium text-brand-700 dark:text-brand-300">{i.number ?? "Draft"}</span>
+                      <span className="text-xs text-muted-foreground">due {formatDate(i.dueDate)}</span>
+                      <InvoiceStatusBadge status={displayStatus(i)} />
+                      <span className="num ml-auto">{formatMoney(i.total.toString(), i.currency)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
         </div>
       </div>
