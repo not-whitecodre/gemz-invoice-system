@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 import { publicInvoiceUrl } from "@/lib/app-url";
 import { CopyLinkButton } from "../copy-link-button";
 import { EmailInvoiceButton } from "../email-dialog";
-import { DeleteDraftButton, IssueButton, VoidButton } from "../invoice-actions";
+import { DeleteDraftButton, IssueButton, ReversePaymentButton, VoidButton } from "../invoice-actions";
+import { METHOD_LABEL, type PaymentMethodKey } from "@/lib/payment-methods";
 
 export const metadata = { title: "Invoice" };
 export const instant = false;
@@ -27,7 +28,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { client: { include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } } }, emails: { orderBy: { sentAt: "desc" }, take: 20 }, lines: { orderBy: { position: "asc" } }, createdBy: { select: { name: true } } },
+    include: { client: { include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } } }, emails: { orderBy: { sentAt: "desc" }, take: 20 }, lines: { orderBy: { position: "asc" } }, payments: { orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }], include: { recordedBy: { select: { name: true } } } }, createdBy: { select: { name: true } } },
   });
   if (!invoice) notFound();
   const activity = await prisma.auditLog.findMany({
@@ -74,6 +75,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 <DeleteDraftButton invoiceId={id} />
                 <IssueButton invoiceId={id} clientName={invoice.client.name} total={money(invoice.total)} />
               </>
+            )}
+            {canEdit && (invoice.status === "SENT" || invoice.status === "PARTLY_PAID") && (
+              <Link href={`/admin/invoices/${id}/payment/new`} className={cn(buttonVariants())}>
+                Record payment
+              </Link>
             )}
             {canEdit && invoice.number && (invoice.status === "SENT" || invoice.status === "PARTLY_PAID") && <VoidButton invoiceId={id} number={invoice.number} />}
           </>
@@ -183,6 +189,36 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               ]}
             />
           </Panel>
+          {!isDraft && invoice.status !== "VOID" && (
+            <Panel title="Payments">
+              {invoice.payments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
+              ) : (
+                <ul className="flex flex-col gap-3 text-sm">
+                  {invoice.payments.map((p) => (
+                    <li key={p.id} className="border-b border-line pb-3 last:border-b-0 last:pb-0">
+                      <p className="flex items-center justify-between gap-2">
+                        <span className={cn("num font-medium text-ink", p.reversedAt && "text-muted-foreground line-through")}>{money(p.amount)}</span>
+                        {p.reversedAt ? <StatusBadge tone="neutral" strike>Reversed</StatusBadge> : <StatusBadge tone="success">Received</StatusBadge>}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDate(p.paidAt)} · {METHOD_LABEL[p.method as PaymentMethodKey]}
+                        {p.reference ? ` · ${p.reference}` : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Recorded by {p.recordedBy?.name ?? "System"}</p>
+                      {p.note && <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-muted-foreground">{p.note}</p>}
+                      {p.reversedAt && <p className="mt-0.5 text-xs [overflow-wrap:anywhere] text-danger">Reversed {formatDate(p.reversedAt)}: {p.reversalNote}</p>}
+                      {canEdit && !p.reversedAt && (
+                        <div className="mt-2">
+                          <ReversePaymentButton paymentId={p.id} amount={money(p.amount)} />
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
           {!isDraft && (
             <Panel title="Emails sent">
               {invoice.emails.length === 0 ? (
@@ -192,7 +228,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   {invoice.emails.map((m) => (
                     <li key={m.id} className="border-b border-line pb-2 last:border-b-0 last:pb-0">
                       <p className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{m.toEmail}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{m.kind === "RECEIPT" ? "Receipt to " : ""}{m.toEmail}</span>
                         <StatusBadge tone={m.delivered ? "success" : "danger"}>{m.delivered ? "Delivered" : "Failed"}</StatusBadge>
                       </p>
                       <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(m.sentAt)}</p>

@@ -166,3 +166,13 @@ export function invoiceFieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+// ---- Payments ----
+export const paymentSchema = z.object({
+  amount: amount.refine((v) => Number(v) > 0, "Enter an amount more than zero."),
+  paidAt: isoDate,
+  method: z.enum(["BANK_TRANSFER", "CARD", "CASH", "CHEQUE", "OTHER"], "Choose how it was paid."),
+  reference: optionalText(80),
+  note: optionalText(500),
+});
+export type PaymentInput = { amount: string; paidAt: string; method: string; reference: string; note: string };

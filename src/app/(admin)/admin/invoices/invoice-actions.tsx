@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteDraftAction, issueInvoiceAction, voidInvoiceAction } from "./actions";
+import { reversePaymentAction } from "./payment-actions";
 
 /** Send (a draft). Numbers and locks the invoice, so it asks first. */
 export function IssueButton({ invoiceId, clientName, total }: { invoiceId: string; clientName: string; total: string }) {
@@ -132,6 +133,53 @@ export function VoidButton({ invoiceId, number }: { invoiceId: string; number: s
           <AlertDialogCancel>Keep invoice</AlertDialogCancel>
           <AlertDialogAction onClick={run} disabled={pending} variant="destructive">
             {pending ? "Voiding…" : "Void invoice"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function ReversePaymentButton({ paymentId, amount }: { paymentId: string; amount: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function run(e: React.MouseEvent) {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      const result = await reversePaymentAction(paymentId, reason);
+      if (result.ok) {
+        toast.success("Payment reversed");
+        setOpen(false);
+        setReason("");
+        router.refresh();
+      } else setError(result.error);
+    });
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setError(null); }}>
+      <AlertDialogTrigger render={<Button variant="outline" size="sm" className="text-danger">Reverse</Button>} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reverse this payment of {amount}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            It stays on record, struck through, and the balance due goes back up. Payments are never edited: record the correct one afterwards.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`reverse-${paymentId}`} className="text-sm font-medium">Reason</label>
+          <Textarea id={`reverse-${paymentId}`} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: recorded against the wrong invoice, transfer bounced" aria-invalid={error ? true : undefined} />
+          {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep payment</AlertDialogCancel>
+          <AlertDialogAction onClick={run} disabled={pending} variant="destructive">
+            {pending ? "Reversing…" : "Reverse payment"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
