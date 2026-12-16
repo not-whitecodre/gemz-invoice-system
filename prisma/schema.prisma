@@ -285,17 +285,20 @@ model NumberSequence {
 
 // Every email sent for an invoice, and whether it was delivered.
 model InvoiceEmail {
-  id        String   @id @default(cuid())
-  invoiceId String
-  toEmail   String
-  subject   String
-  kind      String
-  delivered Boolean
-  error     String?
-  sentAt    DateTime @default(now())
+  id         String   @id @default(cuid())
+  invoiceId  String
+  toEmail    String
+  subject    String
+  kind       String
+  delivered  Boolean
+  error      String?
+  // For an automatic reminder: which step it was (days from the due date). Unique per invoice, so a step goes out once.
+  offsetDays Int?
+  sentAt     DateTime @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
+  @@unique([invoiceId, kind, offsetDays])
   @@index([invoiceId])
 }
 
@@ -317,25 +320,31 @@ model AuditLog {
 
 // Single-row settings (id is always "gemz"): company details printed on invoices and defaults.
 model Setting {
-  id             String   @id @default("gemz")
-  legalName      String   @default("Gemz Software")
-  tradingName    String   @default("Gemz Software")
-  addressLine    String   @default("")
-  city           String   @default("Lagos")
-  country        String   @default("Nigeria")
-  tin            String   @default("")
-  rcNumber       String   @default("")
-  email          String   @default("damilare@gemzsoftware.com")
-  phone          String   @default("")
-  website        String   @default("")
+  id               String   @id @default("gemz")
+  legalName        String   @default("Gemz Software")
+  tradingName      String   @default("Gemz Software")
+  addressLine      String   @default("")
+  city             String   @default("Lagos")
+  country          String   @default("Nigeria")
+  tin              String   @default("")
+  rcNumber         String   @default("")
+  email            String   @default("damilare@gemzsoftware.com")
+  phone            String   @default("")
+  website          String   @default("")
   // Printed under the totals, one block per currency.
-  bankDetailsNgn String   @default("")
-  bankDetailsUsd String   @default("")
-  footerNote     String   @default("Thank you for your business.")
-  invoicePrefix  String   @default("INV")
-  defaultTaxRate Decimal  @default(7.5) @db.Decimal(5, 2)
-  defaultDueDays Int      @default(14)
-  updatedAt      DateTime @updatedAt
+  bankDetailsNgn   String   @default("")
+  bankDetailsUsd   String   @default("")
+  footerNote       String   @default("Thank you for your business.")
+  invoicePrefix    String   @default("INV")
+  defaultTaxRate   Decimal  @default(7.5) @db.Decimal(5, 2)
+  defaultDueDays   Int      @default(14)
+  // Payment reminders. Off until an admin turns them on. Steps are days from the due date, comma separated:
+  // negative is before ("-3"), 0 is the due date, positive is after ("7").
+  remindersEnabled Boolean  @default(false)
+  reminderSteps    String   @default("-3,0,7,14")
+  reminderSubject  String   @default("Payment reminder: invoice {number}")
+  reminderBody     String   @default("Hello {client},\n\nThis is a friendly reminder that invoice {number} for {balance} is {timing}.\n\nYou can view and download the invoice here:\n{link}\n\nIf you have already paid, please ignore this message, and thank you.\n\nKind regards,\n{company}")
+  updatedAt        DateTime @updatedAt
 }
 
 // The mailbox invoices are sent through (same pattern as ticketswipe). One row; the password is stored

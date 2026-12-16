@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { publicInvoiceUrl } from "@/lib/app-url";
 import { CopyLinkButton } from "../copy-link-button";
 import { EmailInvoiceButton } from "../email-dialog";
-import { DeleteDraftButton, IssueButton, ReversePaymentButton, VoidButton } from "../invoice-actions";
+import { DeleteDraftButton, IssueButton, ReversePaymentButton, SendReminderButton, VoidButton } from "../invoice-actions";
 import { METHOD_LABEL, type PaymentMethodKey } from "@/lib/payment-methods";
 
 export const metadata = { title: "Invoice" };
@@ -66,6 +66,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               {isDraft ? "Preview PDF" : "Download PDF"}
             </a>
             {!isDraft && <CopyLinkButton url={publicInvoiceUrl(invoice.publicToken)} />}
+            {canEdit && (invoice.status === "SENT" || invoice.status === "PARTLY_PAID") && invoice.number && <SendReminderButton invoiceId={id} number={invoice.number} recipient={recipients[0]?.email ?? null} />}
             {canEdit && sentOut && <EmailInvoiceButton invoiceId={id} recipients={recipients} />}
             {canEdit && isDraft && (
               <>
@@ -229,7 +230,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                   {invoice.emails.map((m) => (
                     <li key={m.id} className="border-b border-line pb-2 last:border-b-0 last:pb-0">
                       <p className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{m.kind === "RECEIPT" ? "Receipt to " : ""}{m.toEmail}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{m.kind === "RECEIPT" ? "Receipt to " : m.kind === "REMINDER" ? "Reminder to " : ""}{m.toEmail}</span>
                         <StatusBadge tone={m.delivered ? "success" : "danger"}>{m.delivered ? "Delivered" : "Failed"}</StatusBadge>
                       </p>
                       <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(m.sentAt)}</p>

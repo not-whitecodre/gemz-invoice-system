@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteDraftAction, issueInvoiceAction, voidInvoiceAction } from "./actions";
 import { reversePaymentAction } from "./payment-actions";
+import { sendReminderAction } from "./reminder-actions";
 
 /** Send (a draft). Numbers and locks the invoice, so it asks first. */
 export function IssueButton({ invoiceId, clientName, total }: { invoiceId: string; clientName: string; total: string }) {
@@ -180,6 +181,44 @@ export function ReversePaymentButton({ paymentId, amount }: { paymentId: string;
           <AlertDialogCancel>Keep payment</AlertDialogCancel>
           <AlertDialogAction onClick={run} disabled={pending} variant="destructive">
             {pending ? "Reversing…" : "Reverse payment"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Send a payment reminder right now, to the client's primary contact. */
+export function SendReminderButton({ invoiceId, number, recipient }: { invoiceId: string; number: string; recipient: string | null }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+
+  function run(e: React.MouseEvent) {
+    e.preventDefault();
+    start(async () => {
+      const result = await sendReminderAction(invoiceId);
+      setOpen(false);
+      if (result.ok) toast.success(`Reminder sent to ${result.to}`);
+      else toast.error(result.error);
+      router.refresh();
+    });
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger render={<Button variant="outline" disabled={!recipient}>Send reminder</Button>} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Send a reminder for {number}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {recipient ? `It goes to ${recipient} now, with the invoice attached, using the wording in Settings > Payment reminders.` : "This client has no email address."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Not now</AlertDialogCancel>
+          <AlertDialogAction onClick={run} disabled={pending || !recipient}>
+            {pending ? "Sending…" : "Send reminder"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -249,3 +249,18 @@ export function agreementFieldErrors(error: z.ZodError): Record<string, string> 
   }
   return out;
 }
+
+// ---- Reminders ----
+export const reminderSchema = z.object({
+  enabled: z.boolean(),
+  steps: z
+    .array(z.number().int("Use whole days.").min(-60, "Up to 60 days before the due date.").max(365, "Up to 365 days after the due date."))
+    .max(8, "Up to 8 reminders per invoice."),
+  subject: z.string().trim().min(1, "Enter a subject.").max(150, "Keep the subject under 150 characters."),
+  body: z.string().trim().min(1, "Write the message.").max(3000, "Keep the message under 3,000 characters."),
+}).superRefine((v, ctx) => {
+  if (new Set(v.steps).size !== v.steps.length) ctx.addIssue({ code: "custom", path: ["steps"], message: "Two reminders are on the same day. Remove one." });
+  if (v.enabled && v.steps.length === 0) ctx.addIssue({ code: "custom", path: ["steps"], message: "Add at least one reminder, or switch reminders off." });
+  if (!/\{number\}/.test(v.subject + v.body)) ctx.addIssue({ code: "custom", path: ["body"], message: "Include {number} so the client knows which invoice this is about." });
+});
+export type ReminderInput = { enabled: boolean; steps: number[]; subject: string; body: string };
