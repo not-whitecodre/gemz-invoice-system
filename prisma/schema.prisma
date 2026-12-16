@@ -227,12 +227,15 @@ model Payment {
   reversedAt   DateTime?
   reversalNote String?
   recordedById String?
+  // Shared by the payments created together when one transfer covers several invoices. Null for a single payment.
+  batchId      String?
   createdAt    DateTime      @default(now())
 
   invoice    Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   recordedBy StaffUser? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
 
   @@index([invoiceId])
+  @@index([batchId])
 }
 
 // One row per invoice-number series (for example "INV-2026"). Incremented inside the same transaction that

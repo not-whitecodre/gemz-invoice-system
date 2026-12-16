@@ -32,6 +32,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   });
   if (!client) notFound();
   const invoices = await prisma.invoice.findMany({ where: { clientId: id }, orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }], take: 10 });
+  const openCount = await prisma.invoice.count({ where: { clientId: id, status: { in: ["SENT", "PARTLY_PAID"] } } });
   const canEdit = canEditBilling(session.user.role);
   const place = [client.addressLine, client.city, client.state, client.country].filter(Boolean).join(", ");
 
@@ -43,6 +44,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         actions={
           <>
             {client.isArchived && <StatusBadge tone="neutral">Archived</StatusBadge>}
+            {canEdit && openCount > 0 && (
+              <Link href={`/admin/clients/${client.id}/payment/new`} className={cn(buttonVariants())}>
+                Record payment
+              </Link>
+            )}
             {canEdit && (
               <>
                 <Link href={`/admin/clients/${client.id}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>

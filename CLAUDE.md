@@ -70,6 +70,6 @@ Brand assets are in `public/brand/` (mark only; the wordmark is live text in `co
 ## Status
 Built: schema and first migration, auth, shell, complete design system, email sender settings, clients and contacts, products,
 company details (Settings), invoices (draft, edit, send with gapless number, void, delete draft), invoice PDF
-(`lib/invoice-pdf.tsx`, Helvetica, amounts as "NGN 1,000.00"), email with PDF attached, public link `/i/[token]`.
-Next: payments, agreements and recurring billing, reminders,
+(`lib/invoice-pdf.tsx`, Helvetica, amounts as "NGN 1,000.00"), email with PDF attached, public link `/i/[token]`, payments (record on one invoice or one payment over several invoices from the client page via `Payment.batchId`, reverse with a reason, status recomputed from the un-reversed payments in `lib/payments.ts`, no overpayment, receipt email with the invoice attached).
+Next: agreements and recurring billing, reminders,
 overview figures, export, audit viewer. Release plan is in the requirements PDF.
