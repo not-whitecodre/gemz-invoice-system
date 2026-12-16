@@ -1,17 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { logAudit } from "@/lib/audit";
 import { requireBillingEditor } from "@/lib/dal";
-import { deliverEmail } from "@/lib/email";
 import { loadInvoiceById } from "@/lib/invoice-document";
-import { invoiceEmail } from "@/lib/invoice-email";
-import { pdfFileName, renderInvoicePdf } from "@/lib/invoice-pdf";
-import { publicInvoiceUrl } from "@/lib/app-url";
-import { getMailAccount } from "@/lib/mail-sender";
+import { emailInvoice, type EmailResult } from "@/lib/invoice-send";
 import { prisma } from "@/lib/prisma";
 
-export type EmailResult = { ok: true; sent: number; failed: { to: string; reason: string }[] } | { ok: false; error: string };
+export type { EmailResult };
 
 /**
  * Emails a sent invoice (PDF attached, plus a link to view it online) to the chosen people at the client. Each
@@ -31,29 +26,7 @@ export async function emailInvoiceAction(invoiceId: string, recipients: string[]
   const to = [...new Set(recipients.map((r) => r.trim().toLowerCase()))].filter((r) => allowed.has(r));
   if (to.length === 0) return { ok: false, error: "Choose at least one person to send it to." };
 
-  const account = await getMailAccount();
-  if (!account) return { ok: false, error: "Email isn't set up yet. An admin needs to save a mailbox in Settings > Email sender." };
-
-  const pdf = await renderInvoicePdf(doc);
-  const mail = invoiceEmail(doc, { url: publicInvoiceUrl(doc.publicToken), message, replyTo: account.replyTo });
-  const attachments = [{ filename: pdfFileName(doc), content: pdf, contentType: "application/pdf" }];
-
-  const failed: { to: string; reason: string }[] = [];
-  for (const address of to) {
-    const result = await deliverEmail(address, { ...mail, attachments });
-    await prisma.invoiceEmail.create({
-      data: { invoiceId, toEmail: address, subject: mail.subject, kind: "INVOICE", delivered: result.ok, error: result.ok ? null : result.error },
-    });
-    if (!result.ok) failed.push({ to: address, reason: result.error });
-  }
-  const sent = to.length - failed.length;
-  await logAudit(prisma, {
-    actorId: session.user.id,
-    action: "Emailed invoice",
-    entityType: "Invoice",
-    entityId: invoiceId,
-    detail: `${doc.number}: ${sent} delivered${failed.length ? `, ${failed.length} failed` : ""}`,
-  });
+  const result = await emailInvoice(doc, to, message, session.user.id);
   revalidatePath(`/admin/invoices/${invoiceId}`);
-  return { ok: true, sent, failed };
+  return result;
 }

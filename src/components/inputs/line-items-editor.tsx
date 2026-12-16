@@ -79,7 +79,7 @@ export function LineItemsEditor({ currency, initial, onChange, products = [], de
                 <Input id={`${line.id}-q`} inputMode="decimal" className="num text-right" value={line.quantity} onChange={(e) => patch(line.id, { quantity: e.target.value.replace(/[^\d.]/g, "").slice(0, 9) })} />
               </FormField>
               <FormField label="Unit price" htmlFor={`${line.id}-p`} labelClassName="md:sr-only">
-                <MoneyInput id={`${line.id}-p`} currency={currency} value={line.unitPrice} onValueChange={(v) => patch(line.id, { unitPrice: v })} />
+                <MoneyInput id={`${line.id}-p`} currency={currency} allowNegative value={line.unitPrice} onValueChange={(v) => patch(line.id, { unitPrice: v })} />
               </FormField>
               <FormField label="Tax %" htmlFor={`${line.id}-t`} labelClassName="md:sr-only">
                 <Input id={`${line.id}-t`} inputMode="decimal" className="num text-right" value={line.taxRate} onChange={(e) => patch(line.id, { taxRate: e.target.value.replace(/[^\d.]/g, "").slice(0, 5) })} />

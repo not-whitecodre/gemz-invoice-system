@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { addDays } from "@/lib/dates";
 
 // Client-safe and pure: used by the agreement form (live figures) and by the server (the figures that are stored).
 export const CYCLES = ["ONE_OFF", "MONTHLY", "QUARTERLY", "ANNUALLY"] as const;
@@ -50,6 +51,23 @@ export function firstOnOrAfter(startIso: string, cycle: Cycle, fromIso: string, 
   let date = startIso;
   while (date < fromIso && n < 2400) date = occurrence(startIso, cycle, ++n);
   return endIso && date > endIso ? null : date;
+}
+
+/** The billing date after `currentIso`, or null for a one-off or when it would pass the end date. */
+export function nextAfter(startIso: string, cycle: Cycle, currentIso: string, endIso: string | null): string | null {
+  if (cycle === "ONE_OFF") return null;
+  let n = 0;
+  while (occurrence(startIso, cycle, n) <= currentIso && n < 2400) n++;
+  const next = occurrence(startIso, cycle, n);
+  return endIso && next > endIso ? null : next;
+}
+
+/** The last day of the period that starts on `periodStartIso` (the day before the next billing date). */
+export function periodEnd(startIso: string, cycle: Cycle, periodStartIso: string): string {
+  if (cycle === "ONE_OFF") return periodStartIso;
+  let n = 0;
+  while (occurrence(startIso, cycle, n) <= periodStartIso && n < 2400) n++;
+  return addDays(occurrence(startIso, cycle, n), -1);
 }
 
 // ---- Milestones ----

@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 const SYMBOL: Record<string, string> = { NGN: "₦", USD: "$", GBP: "£", EUR: "€" };
 
 /** Keeps digits and at most one dot, and at most `decimals` places. Everything else is dropped as it is typed. */
-export function cleanAmount(raw: string, decimals = 2): string {
-  const stripped = raw.replace(/[^\d.]/g, "");
+export function cleanAmount(raw: string, decimals = 2, allowNegative = false): string {
+  const negative = allowNegative && raw.trimStart().startsWith("-");
+  const stripped = (negative ? "-" : "") + raw.replace(/[^\d.]/g, "");
   const [whole, ...rest] = stripped.split(".");
   if (rest.length === 0) return whole;
   return `${whole}.${rest.join("").slice(0, decimals)}`;
@@ -27,15 +28,17 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type" | 
   onValueChange: (value: string) => void;
   currency: string;
   decimals?: number;
+  /** A leading minus is kept (for a discount line). Off for payments and prices, which are never negative. */
+  allowNegative?: boolean;
 };
 
 /**
  * Money field. The value you get back is always a clean decimal string; while it is not focused it shows thousands
  * separators and two decimals. The number pad opens on phones.
  */
-export function MoneyInput({ value, onValueChange, currency, decimals = 2, className, onBlur, onFocus, ...props }: Props) {
+export function MoneyInput({ value, onValueChange, currency, decimals = 2, allowNegative = false, className, onBlur, onFocus, ...props }: Props) {
   const [focused, setFocused] = useState(false);
-  const shown = focused ? value : value && !value.endsWith(".") ? group(Number(value).toFixed(decimals)) : group(value);
+  const shown = focused ? value : value && value !== "-" && !value.endsWith(".") ? group(Number(value).toFixed(decimals)) : group(value);
 
   return (
     <div className="relative">
@@ -47,7 +50,7 @@ export function MoneyInput({ value, onValueChange, currency, decimals = 2, class
         inputMode="decimal"
         autoComplete="off"
         value={shown}
-        onChange={(e) => onValueChange(cleanAmount(e.target.value, decimals))}
+        onChange={(e) => onValueChange(cleanAmount(e.target.value, decimals, allowNegative))}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);

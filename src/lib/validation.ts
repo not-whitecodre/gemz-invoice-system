@@ -119,11 +119,17 @@ const rate = z
   .regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a rate from 0 to 100.")
   .refine((v) => Number(v) <= 100, "Enter a rate from 0 to 100.");
 
+// A line's unit price may be negative: that is how a discount is shown on an invoice. The invoice total must still be above zero to send.
+const signedAmount = z
+  .string()
+  .trim()
+  .regex(/^-?\d{1,16}(\.\d{1,2})?$/, "Enter an amount like 250000 or 1500.50 (a discount is negative, like -5000).");
+
 export const invoiceLineSchema = z.object({
   productId: z.string().trim().max(40).optional().transform((v) => v || null),
   description: z.string().trim().min(1, "Describe what is being billed.").max(300, "Keep the description under 300 characters."),
   quantity,
-  unitPrice: amount,
+  unitPrice: signedAmount,
   taxRate: rate,
 });
 

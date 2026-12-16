@@ -28,7 +28,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { client: { include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } } }, emails: { orderBy: { sentAt: "desc" }, take: 20 }, lines: { orderBy: { position: "asc" } }, payments: { orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }], include: { recordedBy: { select: { name: true } } } }, createdBy: { select: { name: true } } },
+    include: { client: { include: { contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] } } }, emails: { orderBy: { sentAt: "desc" }, take: 20 }, lines: { orderBy: { position: "asc" } }, payments: { orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }], include: { recordedBy: { select: { name: true } } } }, createdBy: { select: { name: true } }, agreement: { select: { id: true, title: true } } },
   });
   if (!invoice) notFound();
   const activity = await prisma.auditLog.findMany({
@@ -184,6 +184,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 { label: "Due", value: formatDate(invoice.dueDate) },
                 { label: "Currency", value: invoice.currency },
                 { label: "Exchange rate", value: invoice.exchangeRate && <span className="num">₦{invoice.exchangeRate.toString()} per 1 {invoice.currency}</span> },
+                { label: "Agreement", value: invoice.agreement && <Link href={`/admin/agreements/${invoice.agreement.id}`} className="text-brand-700 hover:underline dark:text-brand-300">{invoice.agreement.title}</Link> },
                 { label: "Reference", value: invoice.externalReference },
                 { label: "Created by", value: invoice.createdBy?.name },
               ]}

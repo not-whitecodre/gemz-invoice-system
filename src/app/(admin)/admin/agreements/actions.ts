@@ -4,6 +4,7 @@ import Decimal from "decimal.js";
 import { revalidatePath } from "next/cache";
 import { firstOnOrAfter, netAmount, resolveMilestones, type Cycle, type DiscountKind } from "@/lib/agreements";
 import { logAudit } from "@/lib/audit";
+import { generateDueInvoices, type BillingRun } from "@/lib/billing";
 import { requireBillingEditor } from "@/lib/dal";
 import { toDbDate, toIso, todayIso } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
@@ -186,4 +187,38 @@ export async function setAgreementStatusAction(id: string, action: "pause" | "re
     revalidatePath(`/admin/agreements/${id}`);
   }
   return result;
+}
+
+/** One sentence for a toast: what a billing run did. */
+function summarise(run: BillingRun): string {
+  if (run.created === 0) return run.agreements.find((a) => a.skipped)?.skipped ?? "Nothing was due.";
+  const emailed = run.agreements.flatMap((a) => a.invoices).filter((i) => i.sending === "emailed").length;
+  const drafts = run.created - run.sent;
+  const parts = [`Created ${run.created} invoice${run.created === 1 ? "" : "s"}`];
+  if (emailed) parts.push(`${emailed} sent to the client`);
+  if (drafts) parts.push(`${drafts} waiting as ${drafts === 1 ? "a draft" : "drafts"} for review`);
+  return parts.join(", ") + ".";
+}
+
+export type BillResult = { ok: true; message: string; problems: string[] } | { ok: false; error: string };
+
+/** Bills the agreement's next scheduled period now, even if its date hasn't come. */
+export async function billAgreementNowAction(id: string): Promise<BillResult> {
+  const session = await requireBillingEditor();
+  const run = await generateDueInvoices({ actorId: session.user.id, agreementId: id, force: true });
+  revalidatePath("/admin/agreements");
+  revalidatePath(`/admin/agreements/${id}`);
+  revalidatePath("/admin/invoices");
+  const failed = run.agreements.find((a) => a.error);
+  if (failed?.error) return { ok: false, error: failed.error };
+  return { ok: true, message: summarise(run), problems: run.problems };
+}
+
+/** Bills every active agreement whose date has come. */
+export async function billAllDueAction(): Promise<BillResult> {
+  const session = await requireBillingEditor();
+  const run = await generateDueInvoices({ actorId: session.user.id });
+  revalidatePath("/admin/agreements");
+  revalidatePath("/admin/invoices");
+  return { ok: true, message: summarise(run), problems: run.problems };
 }

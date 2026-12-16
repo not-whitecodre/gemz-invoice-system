@@ -40,6 +40,7 @@ The mailbox is set in the app (Settings > Email sender), not in `.env`. Pattern 
 encrypted with AES-256-GCM (`SMTP_SETTINGS_ENCRYPTION_KEY`), a check-then-save flow with a 10-minute signed ticket, test
 email. `deliverEmail()` never throws; failures are recorded on `InvoiceEmail` and can be resent. Server actions return
 `{ ok, error }` rather than throwing, because thrown messages are hidden in production.
+Cron on Cloudflare production needs a Cron Trigger calling the same route with the bearer secret (not set up yet).
 Open risk: nodemailer, `dns/promises`, and the PDF logo read (`fs` in `invoice-pdf.tsx`) on Cloudflare Workers need `nodejs_compat`; verify before relying on it there.
 PDF gotcha: a page-level `lineHeight` in react-pdf silently drops the fixed footer; leave it off the page style.
 
@@ -72,5 +73,6 @@ Built: schema and first migration, auth, shell, complete design system, email se
 company details (Settings), invoices (draft, edit, send with gapless number, void, delete draft), invoice PDF
 (`lib/invoice-pdf.tsx`, Helvetica, amounts as "NGN 1,000.00"), email with PDF attached, public link `/i/[token]`, payments (record on one invoice or one payment over several invoices from the client page via `Payment.batchId`, reverse with a reason, status recomputed from the un-reversed payments in `lib/payments.ts`, no overpayment, receipt email with the invoice attached).
 agreements (client + product, cycle, discount, optional stages as percent or fixed amounts, pause/resume/end, auto-send flag; pure date/discount/stage maths in `lib/agreements.ts`; once invoices exist the product, cycle and start date are locked, price changes apply to future invoices only).
-Next: creating invoices from agreements (`generateDueInvoices`, manual buttons, cron route, auto-send), then reminders,
+recurring billing (`lib/billing.ts` `generateDueInvoices`: drafts per due period or stage, catch-up up to 12 periods, discount as a negative line, one period never billed twice via unique agreement+period or one invoice per stage; "Create invoice now" and "Bill all due" buttons; daily job at `/api/cron/billing` guarded by `CRON_SECRET`, scheduled in `vercel.json` for the Vercel dev deploy; agreements with auto-send issue and email through the same `lib/invoice-issue.ts` and `lib/invoice-send.ts` as the buttons).
+Next: reminders,
 overview figures, export, audit viewer. Release plan is in the requirements PDF.

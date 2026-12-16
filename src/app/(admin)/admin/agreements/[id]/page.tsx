@@ -13,6 +13,7 @@ import { displayStatus } from "@/lib/invoices";
 import { prisma } from "@/lib/prisma";
 import { canEditBilling } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { BillNowButton } from "../bill-buttons";
 import { AgreementStatusButtons } from "../status-buttons";
 
 export const metadata = { title: "Agreement" };
@@ -53,6 +54,7 @@ export default async function AgreementPage({ params }: { params: Promise<{ id: 
                 <Link href={`/admin/agreements/${id}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
                   Edit
                 </Link>
+                {a.status === "ACTIVE" && a.nextBillingDate && <BillNowButton id={id} autoSend={a.autoSend && a.currency === "NGN"} nextDate={formatDate(a.nextBillingDate)} />}
                 <AgreementStatusButtons id={id} status={a.status} title={a.title} />
               </>
             )}

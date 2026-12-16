@@ -11,10 +11,12 @@ import type { Prisma } from "@/generated/prisma/client";
 import { AgreementStatusBadge } from "@/components/status-badge";
 import { CYCLE_LABEL, netAmount, type Cycle } from "@/lib/agreements";
 import { requireStaff } from "@/lib/dal";
+import { todayIso, toDbDate } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 import { canEditBilling } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { BillAllDueButton } from "./bill-buttons";
 
 export const metadata = { title: "Agreements" };
 export const instant = false;
@@ -45,6 +47,8 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canEdit = canEditBilling(session.user.role);
+  const dueWhere: Prisma.AgreementWhereInput = { status: "ACTIVE", nextBillingDate: { lte: toDbDate(todayIso()) } };
+  const [dueCount, dueAutoSend] = canEdit ? await Promise.all([prisma.agreement.count({ where: dueWhere }), prisma.agreement.count({ where: { ...dueWhere, autoSend: true, currency: "NGN" } })]) : [0, 0];
   const price = (a: (typeof agreements)[number]) => formatMoney(netAmount(a.amount.toString(), a.discountType, a.discountValue?.toString() ?? "").toFixed(2), a.currency);
   const next = (a: (typeof agreements)[number]) => (a.nextBillingDate ? formatDate(a.nextBillingDate) : "–");
 
@@ -61,8 +65,14 @@ export default async function AgreementsPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Agreements"
         description="How each client pays for each product. Invoices are raised from these."
-        actions={canEdit && <Link href="/admin/agreements/new" className={cn(buttonVariants())}><Plus aria-hidden /> New agreement</Link>}
+        actions={canEdit && <Link href="/admin/agreements/new" className={cn(buttonVariants({ variant: dueCount > 0 ? "outline" : "default" }))}><Plus aria-hidden /> New agreement</Link>}
       />
+      {canEdit && dueCount > 0 && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-sm text-warning">
+          <p>{dueCount} {dueCount === 1 ? "agreement is" : "agreements are"} due to be billed.</p>
+          <BillAllDueButton count={dueCount} autoSendCount={dueAutoSend} />
+        </div>
+      )}
       <nav aria-label="Filter by status" className="-mx-4 mb-3 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         {FILTERS.map((f) => (
           <Link
