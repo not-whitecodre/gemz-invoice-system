@@ -5,6 +5,8 @@ import { DataList } from "@/components/data/data-list";
 import { FilterBar } from "@/components/data/filter-bar";
 import { Pagination } from "@/components/data/pagination";
 import { EmptyState } from "@/components/empty-state";
+import { DateField } from "@/components/inputs/date-field";
+import { NativeSelect } from "@/components/native-select";
 import { PageHeader } from "@/components/page-header";
 import { InvoiceStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import { todayIso, toDbDate } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { INVOICE_FILTERS, displayStatus, type InvoiceFilter } from "@/lib/invoices";
 import { prisma } from "@/lib/prisma";
+import { CURRENCIES } from "@/lib/validation";
 import { canEditBilling } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -35,16 +38,25 @@ function filterWhere(filter: InvoiceFilter): Prisma.InvoiceWhereInput {
   }
 }
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string; currency?: string; from?: string; to?: string; client?: string }> }) {
   await connection();
   const session = await requireStaff();
-  const { q = "", status, page: pageParam } = await searchParams;
+  const { q = "", status, page: pageParam, currency: currencyParam, from: fromParam, to: toParam, client: clientParam } = await searchParams;
   const search = q.trim().slice(0, 100);
   const filter = (INVOICE_FILTERS.find((f) => f.key === status)?.key ?? "all") as InvoiceFilter;
   const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
+  const currency = CURRENCIES.find((c) => c === currencyParam);
+  const isDay = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : undefined);
+  const from = isDay(fromParam);
+  const to = isDay(toParam);
+  const clientId = clientParam?.slice(0, 40) || undefined;
+  const clients = await prisma.client.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
 
   const where: Prisma.InvoiceWhereInput = {
     ...filterWhere(filter),
+    ...(currency && { currency }),
+    ...(clientId && { clientId }),
+    ...((from || to) && { issueDate: { ...(from && { gte: toDbDate(from) }), ...(to && { lte: toDbDate(to) }) } }),
     ...(search && {
       OR: [
         { number: { contains: search, mode: "insensitive" } },
@@ -63,12 +75,13 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       include: { client: { select: { name: true } } },
     }),
   ]);
+  const filtered = !!(search || filter !== "all" || currency || from || to || clientId);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canEdit = canEditBilling(session.user.role);
 
   const link = (over: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
-    const merged = { q: search || undefined, status: filter === "all" ? undefined : filter, page: undefined, ...over };
+    const merged = { q: search || undefined, status: filter === "all" ? undefined : filter, currency, from, to, client: clientId, page: undefined, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
     const qs = params.toString();
     return `/admin/invoices${qs ? `?${qs}` : ""}`;
@@ -104,13 +117,32 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
 
-      <FilterBar action="/admin/invoices" q={search} placeholder="Search number, client or reference" hidden={filter === "all" ? undefined : { status: filter }} />
+      <FilterBar action="/admin/invoices" q={search} placeholder="Search number, client or reference" hidden={filter === "all" ? undefined : { status: filter }}>
+        <NativeSelect name="client" aria-label="Client" defaultValue={clientId ?? ""} className="w-auto min-w-0 max-w-full basis-40 flex-1 sm:flex-none">
+          <option value="">All clients</option>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect name="currency" aria-label="Currency" defaultValue={currency ?? ""} className="w-auto">
+          <option value="">All currencies</option>
+          {CURRENCIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </NativeSelect>
+        <DateField name="from" aria-label="Issued from" defaultValue={from ?? ""} className="w-auto" />
+        <DateField name="to" aria-label="Issued to" defaultValue={to ?? ""} className="w-auto" />
+      </FilterBar>
 
       {invoices.length === 0 ? (
         <EmptyState
-          title={search || filter !== "all" ? "No invoices match" : "No invoices yet"}
-          description={search || filter !== "all" ? "Try a different search or status." : "Create the first one. It stays a draft until you send it."}
-          action={!search && filter === "all" && canEdit ? <Link href="/admin/invoices/new" className={cn(buttonVariants({ size: "sm" }))}>New invoice</Link> : undefined}
+          title={filtered ? "No invoices match" : "No invoices yet"}
+          description={filtered ? "Try a different search or filter." : "Create the first one. It stays a draft until you send it."}
+          action={!filtered && canEdit ? <Link href="/admin/invoices/new" className={cn(buttonVariants({ size: "sm" }))}>New invoice</Link> : undefined}
         />
       ) : (
         <>
