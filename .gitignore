@@ -42,3 +42,6 @@ next-env.d.ts
 
 # prisma generated client
 /src/generated/prisma/
+
+# but keep the template that lists which variables to set
+!.env.example
