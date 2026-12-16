@@ -71,5 +71,6 @@ Brand assets are in `public/brand/` (mark only; the wordmark is live text in `co
 Built: schema and first migration, auth, shell, complete design system, email sender settings, clients and contacts, products,
 company details (Settings), invoices (draft, edit, send with gapless number, void, delete draft), invoice PDF
 (`lib/invoice-pdf.tsx`, Helvetica, amounts as "NGN 1,000.00"), email with PDF attached, public link `/i/[token]`, payments (record on one invoice or one payment over several invoices from the client page via `Payment.batchId`, reverse with a reason, status recomputed from the un-reversed payments in `lib/payments.ts`, no overpayment, receipt email with the invoice attached).
-Next: agreements and recurring billing, reminders,
+agreements (client + product, cycle, discount, optional stages as percent or fixed amounts, pause/resume/end, auto-send flag; pure date/discount/stage maths in `lib/agreements.ts`; once invoices exist the product, cycle and start date are locked, price changes apply to future invoices only).
+Next: creating invoices from agreements (`generateDueInvoices`, manual buttons, cron route, auto-send), then reminders,
 overview figures, export, audit viewer. Release plan is in the requirements PDF.

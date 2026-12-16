@@ -5,7 +5,8 @@ import { KeyValueList } from "@/components/data/key-value-list";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Panel } from "@/components/panel";
-import { InvoiceStatusBadge, StatusBadge } from "@/components/status-badge";
+import { AgreementStatusBadge, InvoiceStatusBadge, StatusBadge } from "@/components/status-badge";
+import { CYCLE_LABEL, netAmount, type Cycle } from "@/lib/agreements";
 import { buttonVariants } from "@/components/ui/button";
 import { requireStaff } from "@/lib/dal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -32,6 +33,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   });
   if (!client) notFound();
   const invoices = await prisma.invoice.findMany({ where: { clientId: id }, orderBy: [{ issueDate: "desc" }, { createdAt: "desc" }], take: 10 });
+  const agreements = await prisma.agreement.findMany({ where: { clientId: id }, orderBy: [{ status: "asc" }, { createdAt: "desc" }], include: { product: { select: { name: true } } } });
   const openCount = await prisma.invoice.count({ where: { clientId: id, status: { in: ["SENT", "PARTLY_PAID"] } } });
   const canEdit = canEditBilling(session.user.role);
   const place = [client.addressLine, client.city, client.state, client.country].filter(Boolean).join(", ");
@@ -79,6 +81,33 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             canEdit={canEdit}
             contacts={client.contacts.map((c) => ({ id: c.id, name: c.name, email: c.email, phone: c.phone, role: c.role, isPrimary: c.isPrimary }))}
           />
+          <Panel
+            title="Agreements"
+            action={
+              canEdit && !client.isArchived ? (
+                <Link href={`/admin/agreements/new?client=${client.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                  New agreement
+                </Link>
+              ) : undefined
+            }
+          >
+            {agreements.length === 0 ? (
+              <EmptyState title="No agreements yet" description="An agreement describes how this client pays for a product." />
+            ) : (
+              <ul className="divide-y divide-line">
+                {agreements.map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/admin/agreements/${a.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+                      <span className="min-w-0 font-medium text-brand-700 [overflow-wrap:anywhere] dark:text-brand-300">{a.title}</span>
+                      <span className="text-xs text-muted-foreground">{a.product.name} · {CYCLE_LABEL[a.cycle as Cycle]}</span>
+                      <AgreementStatusBadge status={a.status} />
+                      <span className="num ml-auto">{formatMoney(netAmount(a.amount.toString(), a.discountType, a.discountValue?.toString() ?? "").toFixed(2), a.currency)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
           <Panel
             title="Invoices"
             action={

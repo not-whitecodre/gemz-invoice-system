@@ -176,3 +176,70 @@ export const paymentSchema = z.object({
   note: optionalText(500),
 });
 export type PaymentInput = { amount: string; paidAt: string; method: string; reference: string; note: string };
+
+// ---- Agreements ----
+export const agreementSchema = z
+  .object({
+    clientId: z.string().trim().min(1, "Choose a client."),
+    productId: z.string().trim().min(1, "Choose a product."),
+    title: z.string().trim().min(1, "Give the agreement a title.").max(160, "Keep the title under 160 characters."),
+    amount: amount.refine((v) => Number(v) > 0, "Enter an amount more than zero."),
+    currency: z.enum(CURRENCIES, "Choose a currency."),
+    cycle: z.enum(["ONE_OFF", "MONTHLY", "QUARTERLY", "ANNUALLY"], "Choose how often it is billed."),
+    startDate: isoDate,
+    endDate: z.string().trim().transform((v) => (v === "" ? null : v)).pipe(isoDate.nullable()),
+    discountType: z.enum(["NONE", "PERCENT", "FIXED"]),
+    discountValue: z.string().trim(),
+    autoSend: z.boolean(),
+    notes: optionalText(2000),
+    milestones: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1, "Name each stage.").max(120, "Keep stage names under 120 characters."),
+          kind: z.enum(["PERCENT", "FIXED"]),
+          value: z.string().trim().regex(/^\d{1,16}(\.\d{1,2})?$/, "Enter a number like 30 or 250000.50."),
+          billingDate: isoDate,
+        }),
+      )
+      .max(24, "Up to 24 stages."),
+  })
+  .superRefine((v, ctx) => {
+    const bad = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (v.endDate && v.endDate < v.startDate) bad("endDate", "The end date can't be before the start date.");
+    if (v.discountType === "PERCENT") {
+      if (!/^\d{1,3}(\.\d{1,2})?$/.test(v.discountValue) || Number(v.discountValue) <= 0 || Number(v.discountValue) >= 100) bad("discountValue", "Enter a percentage between 0 and 100, like 10.");
+    } else if (v.discountType === "FIXED") {
+      if (!/^\d{1,16}(\.\d{1,2})?$/.test(v.discountValue) || Number(v.discountValue) <= 0) bad("discountValue", "Enter an amount like 50000.");
+      else if (Number(v.discountValue) >= Number(v.amount)) bad("discountValue", "The discount must be less than the amount.");
+    }
+    if (v.autoSend && v.currency !== "NGN") bad("autoSend", "Automatic sending is for naira agreements. A foreign-currency invoice needs its exchange rate typed first.");
+    if (v.cycle !== "ONE_OFF" && v.milestones.length > 0) bad("milestones", "Stages are only for one-off agreements.");
+  });
+
+export type AgreementInput = {
+  clientId: string;
+  productId: string;
+  title: string;
+  amount: string;
+  currency: string;
+  cycle: string;
+  startDate: string;
+  endDate: string;
+  discountType: string;
+  discountValue: string;
+  autoSend: boolean;
+  notes: string;
+  milestones: { label: string; kind: string; value: string; billingDate: string }[];
+};
+
+/** Like fieldErrors, but a problem on a stage is reported once under "milestones" as "Stage 2: ...". */
+export function agreementFieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const [first, index] = issue.path;
+    const key = String(first ?? "form");
+    const message = key === "milestones" && typeof index === "number" ? `Stage ${index + 1}: ${issue.message}` : issue.message;
+    if (!(key in out)) out[key] = message;
+  }
+  return out;
+}

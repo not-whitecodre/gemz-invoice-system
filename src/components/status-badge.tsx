@@ -42,3 +42,14 @@ export function InvoiceStatusBadge({ status }: { status: keyof typeof INVOICE | 
     </StatusBadge>
   );
 }
+
+const AGREEMENT: Record<string, { label: string; tone: Tone }> = {
+  ACTIVE: { label: "Active", tone: "success" },
+  PAUSED: { label: "Paused", tone: "warning" },
+  ENDED: { label: "Ended", tone: "neutral" },
+};
+
+export function AgreementStatusBadge({ status }: { status: string }) {
+  const entry = AGREEMENT[status] ?? AGREEMENT.ENDED;
+  return <StatusBadge tone={entry.tone}>{entry.label}</StatusBadge>;
+}

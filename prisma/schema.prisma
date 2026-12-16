@@ -40,6 +40,12 @@ enum BillingCycle {
   ANNUALLY
 }
 
+enum DiscountType {
+  NONE
+  PERCENT
+  FIXED
+}
+
 enum AgreementStatus {
   ACTIVE
   PAUSED
@@ -59,9 +65,9 @@ model StaffUser {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  invoicesCreated Invoice[]  @relation("InvoiceCreatedBy")
-  paymentsRecorded Payment[]
-  auditLogs       AuditLog[]
+  invoicesCreated     Invoice[]      @relation("InvoiceCreatedBy")
+  paymentsRecorded    Payment[]
+  auditLogs           AuditLog[]
   mailSettingsUpdates MailSettings[]
 }
 
@@ -129,85 +135,116 @@ model Product {
 // What a client has agreed to pay for. Recurring billing is planned from the start: R1 stores the cycle and the
 // next date; R1.5 adds the job that creates the invoices.
 model Agreement {
-  id          String          @id @default(cuid())
-  clientId    String
-  productId   String
-  title       String
-  amount      Decimal         @db.Decimal(18, 2)
-  currency    String          @default("NGN")
-  cycle       BillingCycle    @default(ONE_OFF)
-  startDate   DateTime        @db.Date
-  endDate     DateTime?       @db.Date
-  nextBillingDate DateTime?   @db.Date
-  status      AgreementStatus @default(ACTIVE)
-  notes       String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id              String          @id @default(cuid())
+  clientId        String
+  productId       String
+  title           String
+  amount          Decimal         @db.Decimal(18, 2)
+  currency        String          @default("NGN")
+  cycle           BillingCycle    @default(ONE_OFF)
+  startDate       DateTime        @db.Date
+  endDate         DateTime?       @db.Date
+  nextBillingDate DateTime?       @db.Date
+  status          AgreementStatus @default(ACTIVE)
+  // Negotiated discount on `amount`: a percent (0 to 100) or a fixed amount in `currency`. Applies to invoices raised
+  // from now on; invoices already raised keep what they said.
+  discountType    DiscountType    @default(NONE)
+  discountValue   Decimal?        @db.Decimal(18, 2)
+  // When on, an invoice created from this agreement is sent to the client at once instead of waiting as a draft.
+  autoSend        Boolean         @default(false)
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  client   Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  product  Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
-  invoices Invoice[]
+  client     Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  product    Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  invoices   Invoice[]
+  milestones AgreementMilestone[]
 
   @@index([clientId])
   @@index([status, nextBillingDate])
 }
 
+// One stage of a one-off agreement paid in parts. Each is either a percent of the agreed amount (after discount) or a
+// fixed amount; `amount` is the resolved money value, stored so billing never has to re-do the maths.
+model AgreementMilestone {
+  id          String   @id @default(cuid())
+  agreementId String
+  position    Int
+  label       String
+  percent     Decimal? @db.Decimal(5, 2)
+  fixedAmount Decimal? @db.Decimal(18, 2)
+  amount      Decimal  @db.Decimal(18, 2)
+  billingDate DateTime @db.Date
+  // Set when the invoice for this stage is created. Cleared if that draft is deleted, so the stage can be billed again.
+  invoiceId   String?  @unique
+
+  agreement Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([agreementId])
+}
+
 model Invoice {
-  id           String        @id @default(cuid())
+  id                String        @id @default(cuid())
   // Null while a draft. Assigned from NumberSequence when the invoice is sent, so numbers have no gaps.
-  number       String?       @unique
-  status       InvoiceStatus @default(DRAFT)
-  clientId     String
-  agreementId  String?
-  currency     String        @default("NGN")
+  number            String?       @unique
+  status            InvoiceStatus @default(DRAFT)
+  clientId          String
+  agreementId       String?
+  // First day of the billing period an agreement invoice covers. With agreementId it is unique, so one period can't be billed twice.
+  periodStart       DateTime?     @db.Date
+  currency          String        @default("NGN")
   // NGN per 1 unit of `currency`, fixed when the invoice is issued. Null for NGN invoices.
-  exchangeRate Decimal?      @db.Decimal(18, 6)
-  issueDate    DateTime      @db.Date
-  dueDate      DateTime      @db.Date
+  exchangeRate      Decimal?      @db.Decimal(18, 6)
+  issueDate         DateTime      @db.Date
+  dueDate           DateTime      @db.Date
   // Snapshot of the parties at issue time, so later edits to the client don't change a sent invoice.
-  billToName   String
-  billToAddress String?
-  billToTin    String?
-  sellerTin    String?
+  billToName        String
+  billToAddress     String?
+  billToTin         String?
+  sellerTin         String?
   // Number from an external system (for example the e-invoicing portal), if any.
   externalReference String?
-  notes        String?
-  terms        String?
-  subtotal     Decimal       @default(0) @db.Decimal(18, 2)
-  taxTotal     Decimal       @default(0) @db.Decimal(18, 2)
-  total        Decimal       @default(0) @db.Decimal(18, 2)
-  amountPaid   Decimal       @default(0) @db.Decimal(18, 2)
+  notes             String?
+  terms             String?
+  subtotal          Decimal       @default(0) @db.Decimal(18, 2)
+  taxTotal          Decimal       @default(0) @db.Decimal(18, 2)
+  total             Decimal       @default(0) @db.Decimal(18, 2)
+  amountPaid        Decimal       @default(0) @db.Decimal(18, 2)
   // Random token for the public invoice link (/i/[token]). Not guessable; can be rotated.
-  publicToken  String        @unique @default(cuid())
-  sentAt       DateTime?
-  voidedAt     DateTime?
-  voidReason   String?
-  createdById  String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  publicToken       String        @unique @default(cuid())
+  sentAt            DateTime?
+  voidedAt          DateTime?
+  voidReason        String?
+  createdById       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
-  client    Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  agreement Agreement?  @relation(fields: [agreementId], references: [id], onDelete: SetNull)
-  createdBy StaffUser?  @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  client    Client              @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  agreement Agreement?          @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  createdBy StaffUser?          @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   lines     InvoiceLine[]
   payments  Payment[]
   emails    InvoiceEmail[]
+  milestone AgreementMilestone?
 
+  @@unique([agreementId, periodStart])
   @@index([clientId])
   @@index([status, dueDate])
 }
 
 model InvoiceLine {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   invoiceId   String
   productId   String?
   position    Int
   description String
-  quantity    Decimal  @db.Decimal(12, 3)
-  unitPrice   Decimal  @db.Decimal(18, 2)
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @db.Decimal(18, 2)
   // Percent for this line (7.5 = 7.5%). Per line because some items are exempt.
-  taxRate     Decimal  @default(0) @db.Decimal(5, 2)
-  lineTotal   Decimal  @db.Decimal(18, 2)
+  taxRate     Decimal @default(0) @db.Decimal(5, 2)
+  lineTotal   Decimal @db.Decimal(18, 2)
 
   invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
