@@ -61,7 +61,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         actions={
           <>
             <InvoiceStatusBadge status={displayStatus(invoice)} />
-            <a href={`/api/invoices/${id}/pdf`} target="_blank" rel="noopener" className={cn(buttonVariants({ variant: "outline" }))}>
+            <a href={isDraft ? `/api/invoices/${id}/pdf?preview=1` : `/api/invoices/${id}/pdf`} {...(isDraft ? { target: "_blank", rel: "noopener" } : { download: true })} className={cn(buttonVariants({ variant: "outline" }))}>
               {isDraft ? "Preview PDF" : "Download PDF"}
             </a>
             {!isDraft && <CopyLinkButton url={publicInvoiceUrl(invoice.publicToken)} />}

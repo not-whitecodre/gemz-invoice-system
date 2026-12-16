@@ -8,6 +8,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   if (!doc) return new Response("Invoice not found.", { status: 404 });
   const pdf = await renderInvoicePdf(doc);
   return new Response(new Uint8Array(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${pdfFileName(doc)}"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${pdfFileName(doc)}"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
   });
 }

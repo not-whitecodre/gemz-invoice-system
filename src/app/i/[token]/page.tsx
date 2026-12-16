@@ -21,7 +21,7 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
     <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <Logo />
-        <a href={`/i/${token}/pdf`} className={cn(buttonVariants())}>
+        <a href={`/i/${token}/pdf`} download className={cn(buttonVariants())}>
           Download PDF
         </a>
       </div>
