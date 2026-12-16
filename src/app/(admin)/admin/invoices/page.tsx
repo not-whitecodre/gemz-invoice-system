@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { connection } from "next/server";
 import { DataList } from "@/components/data/data-list";
 import { FilterBar } from "@/components/data/filter-bar";
@@ -10,11 +10,10 @@ import { NativeSelect } from "@/components/native-select";
 import { PageHeader } from "@/components/page-header";
 import { InvoiceStatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
-import type { Prisma } from "@/generated/prisma/client";
 import { requireStaff } from "@/lib/dal";
-import { todayIso, toDbDate } from "@/lib/dates";
 import { formatDate, formatMoney } from "@/lib/format";
-import { INVOICE_FILTERS, displayStatus, type InvoiceFilter } from "@/lib/invoices";
+import { parseInvoiceFilters } from "@/lib/invoice-filters";
+import { INVOICE_FILTERS, displayStatus } from "@/lib/invoices";
 import { prisma } from "@/lib/prisma";
 import { CURRENCIES } from "@/lib/validation";
 import { canEditBilling } from "@/lib/roles";
@@ -25,46 +24,14 @@ export const instant = false;
 
 const PAGE_SIZE = 20;
 
-function filterWhere(filter: InvoiceFilter): Prisma.InvoiceWhereInput {
-  // "Overdue" is sent or part-paid and due before today (Lagos).
-  const today = toDbDate(todayIso());
-  switch (filter) {
-    case "draft": return { status: "DRAFT" };
-    case "unpaid": return { status: { in: ["SENT", "PARTLY_PAID"] } };
-    case "overdue": return { status: { in: ["SENT", "PARTLY_PAID"] }, dueDate: { lt: today } };
-    case "paid": return { status: "PAID" };
-    case "void": return { status: "VOID" };
-    default: return {};
-  }
-}
-
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string; currency?: string; from?: string; to?: string; client?: string }> }) {
   await connection();
   const session = await requireStaff();
   const { q = "", status, page: pageParam, currency: currencyParam, from: fromParam, to: toParam, client: clientParam } = await searchParams;
-  const search = q.trim().slice(0, 100);
-  const filter = (INVOICE_FILTERS.find((f) => f.key === status)?.key ?? "all") as InvoiceFilter;
+  const { search, filter, currency, from, to, clientId, where, filtered } = parseInvoiceFilters({ q, status, currency: currencyParam, from: fromParam, to: toParam, client: clientParam });
   const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
-  const currency = CURRENCIES.find((c) => c === currencyParam);
-  const isDay = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : undefined);
-  const from = isDay(fromParam);
-  const to = isDay(toParam);
-  const clientId = clientParam?.slice(0, 40) || undefined;
   const clients = await prisma.client.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
 
-  const where: Prisma.InvoiceWhereInput = {
-    ...filterWhere(filter),
-    ...(currency && { currency }),
-    ...(clientId && { clientId }),
-    ...((from || to) && { issueDate: { ...(from && { gte: toDbDate(from) }), ...(to && { lte: toDbDate(to) }) } }),
-    ...(search && {
-      OR: [
-        { number: { contains: search, mode: "insensitive" } },
-        { externalReference: { contains: search, mode: "insensitive" } },
-        { client: { name: { contains: search, mode: "insensitive" } } },
-      ],
-    }),
-  };
   const [total, invoices] = await Promise.all([
     prisma.invoice.count({ where }),
     prisma.invoice.findMany({
@@ -75,7 +42,6 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       include: { client: { select: { name: true } } },
     }),
   ]);
-  const filtered = !!(search || filter !== "all" || currency || from || to || clientId);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canEdit = canEditBilling(session.user.role);
 
@@ -93,11 +59,16 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         title="Invoices"
         description="Everything Gemz has billed. A sent invoice is locked; to change one, void it and raise a new one."
         actions={
-          canEdit && (
-            <Link href="/admin/invoices/new" className={cn(buttonVariants())}>
-              <Plus aria-hidden /> New invoice
-            </Link>
-          )
+          <>
+            <a href={`/api/export/invoices${link({ page: undefined }).replace("/admin/invoices", "")}`} className={cn(buttonVariants({ variant: "outline" }))}>
+              <Download aria-hidden /> Export
+            </a>
+            {canEdit && (
+              <Link href="/admin/invoices/new" className={cn(buttonVariants())}>
+                <Plus aria-hidden /> New invoice
+              </Link>
+            )}
+          </>
         }
       />
 
