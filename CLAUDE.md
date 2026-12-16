@@ -64,7 +64,7 @@ Brand assets are in `public/brand/` (mark only; the wordmark is live text in `co
   `useId`, never a module counter (it causes hydration mismatches).
 
 ## Structure
-`src/app/(admin)/admin/*` signed-in app, `src/app/login`, `src/app/i/[token]` public invoice (not built yet),
+`src/app/(admin)/admin/*` signed-in app, `src/app/login`, `src/app/i/[token]` public invoice and its PDF, `src/app/api/invoices/[id]/pdf` staff PDF,
 `src/components/ui` shadcn, `src/components/shell` frame, `src/lib/*` server logic, `prisma/schema.prisma` and `seed.ts`.
 
 ## Status
