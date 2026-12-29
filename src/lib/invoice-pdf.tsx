@@ -1,8 +1,7 @@
 import "server-only";
-import fs from "node:fs";
-import path from "node:path";
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { InvoiceDocument } from "@/lib/invoice-document";
+import { INVOICE_LOGO } from "@/lib/invoice-logo";
 
 // Built-in Helvetica: nothing to download or bundle. It has no naira sign, so amounts print with the currency code.
 const BRAND = "#0e637e";
@@ -41,15 +40,6 @@ const s = StyleSheet.create({
   stamp: { fontFamily: "Helvetica-Bold", fontSize: 10, textAlign: "right", marginTop: 4 },
 });
 
-function logoPath(): string | null {
-  const file = path.join(process.cwd(), "public", "brand", "gemz-icon-transparent.png");
-  try {
-    return fs.existsSync(file) ? file : null;
-  } catch {
-    return null;
-  }
-}
-
 const STAMP: Record<string, { text: string; color: string }> = {
   DRAFT: { text: "DRAFT", color: MUTED },
   PAID: { text: "PAID", color: "#1a7f4b" },
@@ -57,7 +47,6 @@ const STAMP: Record<string, { text: string; color: string }> = {
 };
 
 function InvoicePdf({ doc }: { doc: InvoiceDocument & object }) {
-  const logo = logoPath();
   const stamp = STAMP[doc.status];
   const sellerLines = [doc.seller.address, doc.seller.tin && `TIN: ${doc.seller.tin}`, doc.seller.rcNumber && `RC: ${doc.seller.rcNumber}`, [doc.seller.email, doc.seller.phone].filter(Boolean).join("  |  "), doc.seller.website].filter(Boolean) as string[];
 
@@ -68,7 +57,7 @@ function InvoicePdf({ doc }: { doc: InvoiceDocument & object }) {
         <View style={s.top}>
           <View style={s.brand}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image has no alt */}
-            {logo && <Image src={logo} style={s.logo} />}
+            <Image src={INVOICE_LOGO} style={s.logo} />
             <View>
               <Text style={s.company}>{doc.seller.tradingName}</Text>
               {doc.seller.legalName !== doc.seller.tradingName && <Text style={s.small}>{doc.seller.legalName}</Text>}
