@@ -62,6 +62,8 @@ model StaffUser {
   isActive       Boolean   @default(true)
   // Bumped to sign a person out everywhere (password change, deactivation).
   sessionVersion Int       @default(0)
+  // True after an Admin adds the person or resets their password: they must choose their own before doing anything else.
+  mustChangePassword Boolean @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

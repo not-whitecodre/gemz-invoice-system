@@ -264,3 +264,32 @@ export const reminderSchema = z.object({
   if (!/\{number\}/.test(v.subject + v.body)) ctx.addIssue({ code: "custom", path: ["body"], message: "Include {number} so the client knows which invoice this is about." });
 });
 export type ReminderInput = { enabled: boolean; steps: number[]; subject: string; body: string };
+
+// ---- Staff accounts ----
+export const STAFF_ROLES = ["ADMIN", "FINANCE", "VIEWER"] as const;
+
+export const staffSchema = z.object({
+  name: z.string().trim().min(1, "Enter the person's name.").max(120, "Keep the name under 120 characters."),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .transform((v) => v.toLowerCase())
+    .refine((v) => z.email().safeParse(v).success, "Enter a valid email address."),
+  role: z.enum(STAFF_ROLES, "Choose a role."),
+});
+export type StaffInput = z.input<typeof staffSchema>;
+
+// bcrypt only reads the first 72 bytes, so a longer password would be silently cut short.
+export const passwordChangeSchema = z
+  .object({
+    current: z.string().min(1, "Enter your current password."),
+    next: z
+      .string()
+      .min(10, "Use at least 10 characters.")
+      .refine((v) => new TextEncoder().encode(v).length <= 72, "Keep it under 72 characters."),
+    confirm: z.string(),
+  })
+  .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "The two passwords don't match." })
+  .refine((v) => v.next !== v.current, { path: ["next"], message: "Choose a password you haven't used here before." });
+export type PasswordChangeInput = z.input<typeof passwordChangeSchema>;

@@ -1,4 +1,4 @@
-import { Bell, Building2, Download, FileSignature, FileText, Gauge, History, Landmark, Mail, Package, Palette, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Download, FileSignature, FileText, Gauge, History, Landmark, Mail, Package, Palette, UserRound, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = { label: string; href: string; icon: LucideIcon; adminOnly?: boolean };
 export type NavGroup = { label?: string; items: NavItem[] };
@@ -22,7 +22,9 @@ export const NAV: NavGroup[] = [
       { label: "Company details", href: "/admin/settings/company", icon: Landmark, adminOnly: true },
       { label: "Email sender", href: "/admin/settings/email", icon: Mail, adminOnly: true },
       { label: "Payment reminders", href: "/admin/settings/reminders", icon: Bell, adminOnly: true },
+      { label: "Staff", href: "/admin/staff", icon: Users, adminOnly: true },
     ],
   },
+  { label: "Account", items: [{ label: "My account", href: "/admin/account", icon: UserRound }] },
   { label: "Reference", items: [{ label: "Design system", href: "/admin/design-system", icon: Palette }] },
 ];

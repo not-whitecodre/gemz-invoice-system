@@ -5,19 +5,33 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditBilling } from "@/lib/roles";
 
-/** The signed-in staff member, re-checked against the database on every request (deactivation signs out at once). */
-export const verifySession = cache(async () => {
+const loadSession = cache(async () => {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const staff = await prisma.staffUser.findUnique({
     where: { id: session.user.id },
-    select: { isActive: true, role: true, sessionVersion: true },
+    select: { isActive: true, role: true, sessionVersion: true, mustChangePassword: true },
   });
   if (!staff?.isActive || staff.sessionVersion !== session.user.sessionVersion) redirect("/login");
 
-  return { ...session, user: { ...session.user, role: staff.role } };
+  return { session: { ...session, user: { ...session.user, role: staff.role } }, mustChangePassword: staff.mustChangePassword };
 });
+
+/**
+ * The signed-in staff member, re-checked against the database on every request (deactivation signs out at once).
+ * Someone who still has a temporary password is sent to /change-password first, so no other page or action works for them.
+ */
+export async function verifySession() {
+  const { session, mustChangePassword } = await loadSession();
+  if (mustChangePassword) redirect("/change-password");
+  return session;
+}
+
+/** Only for the change-password page and action: signed in, but allowed to still be on a temporary password. */
+export async function verifySessionAllowingTempPassword() {
+  return loadSession();
+}
 
 export async function requireStaff() {
   return verifySession();
@@ -42,9 +56,9 @@ export async function getStaffApiAccess() {
 
   const staff = await prisma.staffUser.findUnique({
     where: { id: session.user.id },
-    select: { isActive: true, role: true, sessionVersion: true },
+    select: { isActive: true, role: true, sessionVersion: true, mustChangePassword: true },
   });
-  if (!staff?.isActive || staff.sessionVersion !== session.user.sessionVersion) {
+  if (!staff?.isActive || staff.sessionVersion !== session.user.sessionVersion || staff.mustChangePassword) {
     return { authorized: false as const, status: 401 as const };
   }
   return { authorized: true as const, staffUserId: session.user.id, role: staff.role };
