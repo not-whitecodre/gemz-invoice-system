@@ -1,5 +1,5 @@
 import "server-only";
-import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import type { InvoiceDocument } from "@/lib/invoice-document";
 import { INVOICE_LOGO } from "@/lib/invoice-logo";
 
@@ -183,9 +183,14 @@ function InvoicePdf({ doc }: { doc: InvoiceDocument & object }) {
   );
 }
 
-/** The invoice as PDF bytes. Generated on demand and never stored. */
+/**
+ * The invoice as PDF bytes. Generated on demand and never stored.
+ * Uses pdf().toBlob() rather than renderToBuffer(): the latter is Node-only, and toBlob() is the call that also works when
+ * this runs on Cloudflare Workers (see "Cloudflare" in CLAUDE.md for the extra build step react-pdf needs there).
+ */
 export async function renderInvoicePdf(doc: InvoiceDocument & object): Promise<Buffer> {
-  return renderToBuffer(<InvoicePdf doc={doc} />);
+  const blob = await pdf(<InvoicePdf doc={doc} />).toBlob();
+  return Buffer.from(await blob.arrayBuffer());
 }
 
 export const pdfFileName = (doc: { number: string | null; id: string }) => `${doc.number ?? `draft-${doc.id.slice(-6)}`}.pdf`;
