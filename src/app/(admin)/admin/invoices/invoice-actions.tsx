@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -10,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { deleteDraftAction, issueInvoiceAction, voidInvoiceAction } from "./actions";
+import { rotatePublicLinkAction } from "./link-actions";
 import { reversePaymentAction } from "./payment-actions";
 import { sendReminderAction } from "./reminder-actions";
 
@@ -220,6 +222,49 @@ export function SendReminderButton({ invoiceId, number, recipient }: { invoiceId
           <AlertDialogAction onClick={run} disabled={pending || !recipient}>
             {pending ? "Sending…" : "Send reminder"}
           </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Replaces the public /i/ link. The old one stops working at once, so it asks first. */
+export function RotateLinkButton({ invoiceId, number }: { invoiceId: string; number: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+
+  function run(e: React.MouseEvent) {
+    e.preventDefault();
+    start(async () => {
+      const result = await rotatePublicLinkAction(invoiceId);
+      setOpen(false);
+      if (result.ok) {
+        // Offered straight away, so the person can copy it without hunting for the Copy link button.
+        try {
+          await navigator.clipboard.writeText(result.url);
+          toast.success("Link replaced and the new one is copied");
+        } catch {
+          toast.message("Link replaced. Copy the new one", { description: result.url, duration: 12000 });
+        }
+        router.refresh();
+      } else toast.error(result.error);
+    });
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger render={<Button variant="outline"><RefreshCw aria-hidden /> Replace link</Button>} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Replace the link for invoice {number}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Use this if the link went to the wrong person. The old link stops working at once for everyone, including the client&apos;s earlier emails. Emails and reminders you send from now on carry the new link.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep current link</AlertDialogCancel>
+          <AlertDialogAction onClick={run} disabled={pending}>{pending ? "Replacing…" : "Replace link"}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
